@@ -1,0 +1,195 @@
+/* 
+	subscription form
+*/
+/********************************* Container settings ****************************/
+@media (min-width: 1300px) {
+  .container {
+    width: 1270px;
+  }
+}
+@media (min-width: 1400px) {
+  .subs_form{
+	  min-height:800px
+  }
+  .container {
+    width: 1370px;
+  }
+}
+/*********************************************************************************/
+.subs_form{
+	padding-top:35px;
+	min-height: -webkit-calc(100vh - 168px);
+	min-height: -moz-calc(100vh - 168px);
+	min-height: -ms-calc(100vh - 168px);
+	min-height: -o-calc(100vh - 168px);
+	min-height: calc(100vh - 168px);
+}
+.subscribe{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:35px;
+	font-weight:bold;
+	color:#034DB6;
+}
+
+.cabletv-content,
+.internet-content,
+.bundle-content{
+	background-color:#DFDFDF;
+	text-align:center;
+	padding:200px;
+	font-weight:bold;
+	display:none;
+	font-size:35px;
+}
+
+
+.cabletv-content.active,
+.internet-content.active,
+.bundle-content.active{
+	display:block
+}
+.pakage-title-container{
+	padding:3px 0;
+	background: #FF6A00; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#FF6A00, #E04700); /* For Microsoft */
+	background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+	background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+}
+.pakage-title-container > span{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:18px;
+	color: #fff;
+}
+.inclusive{
+	font-size:16px;
+	font-weight:bold;
+	padding-top:5px
+}
+.pakage-container{
+	padding:7px 10px;
+	background-color:#0046B0;
+}
+
+
+.addon-channels{
+	background-color:#EFEFEF;
+	border:1px solid #CCC;
+	margin-bottom:0px;
+}
+
+.addon-select-container{
+	padding:5px;
+	padding-left:;
+	margin-top:2px;
+	margin-bottom:-1px;
+	background: #CCC;
+}
+.channel-title{
+	margin:2px 0 2px 0;
+	text-align:left;
+	padding: 2px 5px; 1px 0;
+	border-top-right-radius:10px;
+	border-bottom-right-radius:10px;
+	background: #0046B0; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#0046B0, #19347D); /* Microsoft */
+	background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+   	background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+    color: #FFF;
+}
+.pick_and_choose{
+	background: #0046B0; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#0046B0, #19347D); /* For IE */
+	background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+   	background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}
+.client-info{
+	margin-bottom:25px;
+	padding:10px 0 5px 0;
+	background: #0046B0; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#0046B0, #19347D); /* For IE */
+	background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+   	background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+	border-top:10px solid #FF6A00;
+}
+.client-info .form-group{
+	padding:0px 5px;
+	margin:8px;
+}
+.client-info .form-control{
+	border-radius:8px;
+	font-weight:bold
+}
+
+.form-control::-webkit-input-placeholder{ /* Chrome/Opera/Safari */
+	letter-spacing:0.8px;
+	font-weight:bold
+}
+
+.form-control:-moz-placeholder{ /* Firefox 18- */
+	letter-spacing:0.8px;
+	font-weight:bold;
+}
+.form-control::-moz-placeholder {  /* Firefox 19+ */
+	letter-spacing:0.8px;
+	font-weight:bold
+}
+.form-control:-ms-input-placeholder {  /* IE 10+ */
+	letter-spacing:0.8px;
+	font-weight:bold
+}
+.has-feedback .form-control{
+	padding-right: 12px;
+}
+.has-error.has-feedback > .form-control{
+	color:#a94442;
+}
+.has-error.has-feedback > select.form-control option:first-child{
+	color:#a94442;
+}
+.has-error.has-feedback > select.form-control option:nth-child(n+2){
+	color:#000;
+}
+
+.has-error.has-feedback > .form-control::-webkit-input-placeholder{ /* Chrome/Opera/Safari */
+	color:#a94442;
+}
+.has-error.has-feedback > .form-control:-moz-placeholder{ /* Firefox 18- */
+	color:#a94442;
+}
+.has-error.has-feedback > .form-control::-moz-placeholder {  /* Firefox 19+ */
+	color:#a94442;
+}
+.has-error.has-feedback > .form-control:-ms-input-placeholder {  /* IE 10+ */
+	color:#a94442;
+}
+button[type=submit]{
+	font-weight:bold;
+	letter-spacing:1px;
+	font-size:26px;
+	line-height:30px;
+	border-radius:5px;
+	
+}
+
+.pickone-container .chosen-container-multi .chosen-choices,
+.ichooseplans-container .chosen-container-multi .chosen-choices {
+    height: 80px !important;
+    overflow-y: auto;
+	border-radius:10px;
+	padding:2px 5px;
+}
+.pickone-container .chosen-container-active .chosen-choices,
+.ichooseplans-container .chosen-container-active .chosen-choices{
+	border-radius:0px;
+}
+.addons > optgroup option{
+	font-weight:bold
+}

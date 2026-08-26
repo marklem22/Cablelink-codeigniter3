@@ -1,0 +1,446 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+class Modern_admin_model extends CI_Model
+{
+    public function authenticate_admin($username, $password)
+    {
+        // Reuse the existing adminlogin table exactly as the legacy site does.
+        // Avoid non-portable `LIKE BINARY` query-builder expressions so this works
+        // consistently on the MariaDB version bundled with XAMPP.
+        return $this->db
+            ->select('username')
+            ->from('adminlogin')
+            ->where('username', (string) $username)
+            ->where('password', (string) $password)
+            ->limit(1)
+            ->get()
+            ->num_rows() === 1;
+    }
+
+    public function admin_username_exists($username)
+    {
+        return $this->db
+            ->select('username')
+            ->from('adminlogin')
+            ->where('username', (string) $username)
+            ->limit(1)
+            ->get()
+            ->num_rows() === 1;
+    }
+
+    public function dashboard_counts()
+    {
+        return array(
+            'carousel_active' => $this->db->where('display', 1)->count_all_results('carousel'),
+            'promo_active' => $this->db->where('display', 1)->where('expired', 0)->count_all_results('promo'),
+            'promo_archived' => $this->db->where('expired', 1)->count_all_results('promo'),
+            'tvc_active' => $this->db->where('display', 1)->count_all_results('tvc'),
+            'offices' => $this->db->count_all('offices'),
+            'faq_active' => $this->db->where('display', 1)->count_all_results('faq'),
+            'faq_answers' => $this->db->count_all('faq_answers'),
+            'advisory_active' => $this->db->where('display', 1)->count_all_results('advisory'),
+            'career_featured' => $this->db->where('featured', 1)->count_all_results('careers'),
+            'channels' => $this->db->count_all('channels'),
+            'channel_categories' => $this->db->count_all('channelcategory'),
+            'packages' => $this->db->count_all('packages'),
+            'applications' => $this->db->count_all('application_2'),
+            'troubleshooting_active' => $this->db->where('display', 1)->count_all_results('troubleshoot'),
+            'payment_partners' => $this->db->table_exists('payment_partners') ? $this->db->where('display', 1)->count_all_results('payment_partners') : 0,
+            'service_areas' => $this->db->count_all('areas'),
+        );
+    }
+
+    public function carousel_all()
+    {
+        return $this->db->order_by('display_order', 'ASC')->order_by('ID', 'DESC')->get('carousel')->result();
+    }
+
+    public function carousel_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('carousel')->row();
+    }
+
+    public function carousel_save($id, array $data)
+    {
+        if ($id) {
+            return $this->db->where('ID', (int) $id)->update('carousel', $data);
+        }
+        return $this->db->insert('carousel', $data);
+    }
+
+    public function promo_all()
+    {
+        return $this->db->order_by('expired', 'ASC')->order_by('display', 'DESC')->order_by('date_updated', 'DESC')->get('promo')->result();
+    }
+
+    public function promo_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('promo')->row();
+    }
+
+    public function promo_save($id, array $data)
+    {
+        if ($id) {
+            return $this->db->where('ID', (int) $id)->update('promo', $data);
+        }
+        return $this->db->insert('promo', $data);
+    }
+
+
+    public function promo_mechanics($promo_id)
+    {
+        return $this->db->where('promo_id', (int) $promo_id)->order_by('ID', 'ASC')->get('promomechanics')->result();
+    }
+
+    public function promo_mechanic_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('promomechanics', $data);
+        return $this->db->insert('promomechanics', $data);
+    }
+
+    public function promo_mechanic_delete($id, $promo_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('promo_id', (int) $promo_id)->delete('promomechanics');
+    }
+
+    public function tvc_all()
+    {
+        return $this->db->order_by('display', 'DESC')->order_by('Date', 'DESC')->order_by('ID', 'DESC')->get('tvc')->result();
+    }
+
+    public function tvc_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('tvc')->row();
+    }
+
+    public function tvc_save($id, array $data)
+    {
+        if ($id) {
+            return $this->db->where('ID', (int) $id)->update('tvc', $data);
+        }
+        return $this->db->insert('tvc', $data);
+    }
+
+
+    public function offices_all()
+    {
+        return $this->db->order_by('ID', 'ASC')->get('offices')->result();
+    }
+
+    public function office_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('offices')->row();
+    }
+
+    public function office_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('offices', $data);
+        return $this->db->insert('offices', $data);
+    }
+
+    public function careers_all()
+    {
+        return $this->db->order_by('featured', 'DESC')->order_by('job_title', 'ASC')->get('careers')->result();
+    }
+
+    public function career_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('careers')->row();
+    }
+
+    public function career_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('careers', $data);
+        return $this->db->insert('careers', $data);
+    }
+
+    public function career_descriptions($career_id)
+    {
+        return $this->db->where('career_id', (int) $career_id)->order_by('ID', 'ASC')->get('jobdescription')->result();
+    }
+
+    public function career_description_save(array $data)
+    {
+        return $this->db->insert('jobdescription', $data);
+    }
+
+    public function career_description_delete($id, $career_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('career_id', (int) $career_id)->delete('jobdescription');
+    }
+
+    public function troubleshooting_all()
+    {
+        return $this->db->order_by('Category', 'ASC')->order_by('ID', 'ASC')->get('troubleshoot')->result();
+    }
+
+    public function troubleshooting_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('troubleshoot')->row();
+    }
+
+    public function troubleshooting_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('troubleshoot', $data);
+        return $this->db->insert('troubleshoot', $data);
+    }
+
+    public function applications_all($limit = 500)
+    {
+        return $this->db->order_by('ID', 'DESC')->limit((int) $limit)->get('application_2')->result();
+    }
+
+    public function application_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('application_2')->row();
+    }
+
+    public function application_status_save($id, $status)
+    {
+        return $this->db->where('ID', (int) $id)->update('application_2', array('status' => $status));
+    }
+
+    public function packages_all()
+    {
+        return $this->db->order_by('service_type', 'ASC')->order_by('ID', 'ASC')->get('packages')->result();
+    }
+
+    public function cabletv_all()
+    {
+        return $this->db->order_by('Product_type', 'ASC')->order_by('ID', 'DESC')->get('cabletv')->result();
+    }
+
+    public function faq_topics_all()
+    {
+        $sql = "SELECT f.*, (SELECT COUNT(*) FROM faq_answers a WHERE a.category = f.ID) AS answer_count
+                FROM faq f
+                ORDER BY f.user_type ASC, f.category ASC, f.ID ASC";
+        return $this->db->query($sql)->result();
+    }
+
+    public function faq_topic_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('faq')->row();
+    }
+
+    public function faq_topic_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('faq', $data);
+        return $this->db->insert('faq', $data);
+    }
+
+    public function faq_answers($topic_id)
+    {
+        return $this->db->where('category', (int) $topic_id)->order_by('ID', 'ASC')->get('faq_answers')->result();
+    }
+
+    public function faq_answer_find($id, $topic_id = null)
+    {
+        $this->db->where('ID', (int) $id);
+        if ($topic_id !== null) $this->db->where('category', (int) $topic_id);
+        return $this->db->get('faq_answers')->row();
+    }
+
+    public function faq_answer_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('faq_answers', $data);
+        return $this->db->insert('faq_answers', $data);
+    }
+
+    public function faq_answer_delete($id, $topic_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('category', (int) $topic_id)->delete('faq_answers');
+    }
+
+    public function advisories_all()
+    {
+        $sql = "SELECT a.*, (SELECT COUNT(*) FROM advisory_text t WHERE t.advisory_id = a.ID) AS detail_count
+                FROM advisory a
+                ORDER BY a.ID DESC";
+        return $this->db->query($sql)->result();
+    }
+
+    public function advisory_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('advisory')->row();
+    }
+
+    public function advisory_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('advisory', $data);
+        return $this->db->insert('advisory', $data);
+    }
+
+    public function advisory_details($advisory_id)
+    {
+        return $this->db->where('advisory_id', (int) $advisory_id)->order_by('ID', 'ASC')->get('advisory_text')->result();
+    }
+
+    public function advisory_detail_find($id, $advisory_id = null)
+    {
+        $this->db->where('ID', (int) $id);
+        if ($advisory_id !== null) $this->db->where('advisory_id', (int) $advisory_id);
+        return $this->db->get('advisory_text')->row();
+    }
+
+    public function advisory_detail_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('advisory_text', $data);
+        return $this->db->insert('advisory_text', $data);
+    }
+
+    public function advisory_detail_delete($id, $advisory_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('advisory_id', (int) $advisory_id)->delete('advisory_text');
+    }
+
+    public function channel_categories_all()
+    {
+        $sql = "SELECT c.*, (SELECT COUNT(*) FROM channels ch WHERE ch.category = c.ID) AS channel_count
+                FROM channelcategory c
+                ORDER BY c.Product_type ASC, c.Column_no ASC, c.ID ASC";
+        return $this->db->query($sql)->result();
+    }
+
+    public function channel_category_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('channelcategory')->row();
+    }
+
+    public function channel_category_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('channelcategory', $data);
+        return $this->db->insert('channelcategory', $data);
+    }
+
+    public function channel_category_delete($id)
+    {
+        return $this->db->where('ID', (int) $id)->delete('channelcategory');
+    }
+
+    public function channel_count_for_category($id)
+    {
+        return $this->db->where('category', (int) $id)->count_all_results('channels');
+    }
+
+    public function channels_all($category_id = null)
+    {
+        $this->db->select('channels.*, channelcategory.name AS category_name, channelcategory.Product_type, channelcategory.Column_no');
+        $this->db->from('channels');
+        $this->db->join('channelcategory', 'channelcategory.ID = channels.category', 'left');
+        if ($category_id !== null) $this->db->where('channels.category', (int) $category_id);
+        return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->get()->result();
+    }
+
+    public function channel_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('channels')->row();
+    }
+
+    public function channel_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('channels', $data);
+        return $this->db->insert('channels', $data);
+    }
+
+    public function channel_delete($id)
+    {
+        return $this->db->where('ID', (int) $id)->delete('channels');
+    }
+
+    public function package_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('packages')->row();
+    }
+
+    public function package_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('packages', $data);
+        return $this->db->insert('packages', $data);
+    }
+
+    public function cabletv_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('cabletv')->row();
+    }
+
+    public function cabletv_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('cabletv', $data);
+        return $this->db->insert('cabletv', $data);
+    }
+
+    public function payment_partners_all()
+    {
+        if (!$this->db->table_exists('payment_partners')) return array();
+        return $this->db->order_by('display_order', 'ASC')->order_by('name', 'ASC')->get('payment_partners')->result();
+    }
+
+    public function payment_partner_find($id)
+    {
+        if (!$this->db->table_exists('payment_partners')) return null;
+        return $this->db->where('ID', (int) $id)->get('payment_partners')->row();
+    }
+
+    public function payment_partner_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('payment_partners', $data);
+        return $this->db->insert('payment_partners', $data);
+    }
+
+    public function payment_partner_delete($id)
+    {
+        return $this->db->where('ID', (int) $id)->delete('payment_partners');
+    }
+
+    public function service_areas_all()
+    {
+        $this->db->select('areas.*, (SELECT COUNT(*) FROM newratesareas n WHERE n.area_id = areas.ID) AS subarea_count');
+        $this->db->from('areas');
+        if ($this->db->field_exists('display_order', 'areas')) $this->db->order_by('display_order', 'ASC');
+        return $this->db->order_by('name', 'ASC')->get()->result();
+    }
+
+    public function service_area_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('areas')->row();
+    }
+
+    public function service_area_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('areas', $data);
+        return $this->db->insert('areas', $data);
+    }
+
+    public function service_subareas($area_id)
+    {
+        return $this->db->where('area_id', (int) $area_id)->order_by('name', 'ASC')->get('newratesareas')->result();
+    }
+
+    public function service_subarea_save($id, array $data)
+    {
+        if ($id) return $this->db->where('ID', (int) $id)->update('newratesareas', $data);
+        return $this->db->insert('newratesareas', $data);
+    }
+
+    public function service_subarea_delete($id, $area_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('area_id', (int) $area_id)->delete('newratesareas');
+    }
+
+    public function cms_page_find($page_key)
+    {
+        if (!$this->db->table_exists('cms_pages')) return null;
+        return $this->db->where('page_key', (string) $page_key)->limit(1)->get('cms_pages')->row();
+    }
+
+    public function cms_page_save($page_key, array $data)
+    {
+        $row = $this->cms_page_find($page_key);
+        $data['page_key'] = (string) $page_key;
+        if ($row) return $this->db->where('ID', (int) $row->ID)->update('cms_pages', $data);
+        return $this->db->insert('cms_pages', $data);
+    }
+
+}

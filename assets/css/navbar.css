@@ -1,0 +1,377 @@
+@charset "utf-8";
+/* CSS Document for navbar */
+.navbar-brand {
+	font-family:SF-md-v2, Fallback, sans-serif;
+	float: left;
+	height:60px;
+	padding: 9px 50px;
+	font-size: 20px;
+}
+.navbar-emblem{
+	width:42px;
+}
+.navbar-default .navbar-toggle {
+  margin-top: 15px;
+  margin-right:15px;
+  padding: 7px 7px;
+  background-color: transparent !important; /* Removes border color */
+  border-color:transparent !important;
+}
+.navbar-default .navbar-toggle .icon-bar {
+  background-color: #ffd900; ; /* Changes regular toggle color */ 
+  width: 18px;
+}
+
+.navbar-default .search-sm,
+.navbar-default .mylink-sm{
+	font-size:16px;
+	position: relative;
+	float: right;
+	padding: 4px 8px 4px 8px;
+	margin-top: 15px;
+	border-radius:5px;
+	float:right;
+	/* color:#FFF; */
+	color:#ffd900;
+	text-decoration:none;
+	border-color:#FFF !important;
+}
+.mylink-sm >.dropdown-menu >li a{
+	font-size:16px;
+}
+.navbar-default .search-sm:focus,
+.navbar-default .mylink-sm:focus{
+  outline: 0;
+}
+@media only screen and (max-width: 345px){
+	.navbar-title {
+		font-size:16px;
+		margin-left:-5px;
+	}
+}
+@media only screen and (min-width: 100px) and (max-width: 479px){
+	.navbar-brand {
+		padding: 9px 6px;
+	}
+	.navbar-default .navbar-nav > li > a {
+		padding-top:10px;
+		padding-bottom:10px
+	}
+}
+@media only screen and (min-width: 480px) and (max-width: 767px){ 
+	.navbar-brand {
+		padding: 9px 40px;
+	}
+	.navbar-default .navbar-nav > li > a {
+		padding-top:10px;
+		padding-bottom:10px
+	}
+}
+@media only screen and (min-width: 768px) and (max-width: 991px){ 
+	.navbar-brand {
+		padding: 9px 40px;
+	}
+	.navbar-default .navbar-nav > li > a {
+		padding-left:8px;
+		padding-right:8px
+	}
+}
+
+.navbar-default{
+	background: #0046B0; /* For browsers that do not support gradients */
+    background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+    background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+    background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}
+.nav > li > a {
+	position: relative;
+	display: block;
+  	padding: 20px 15px;
+}
+
+.navbar-default{
+	border-bottom:0px solid transparent !important;
+}
+.navbar-default .navbar-brand {
+	color:#FFF;
+	
+}
+.navbar-default .navbar-brand:hover,
+.navbar-default .navbar-brand:focus {
+	color: #EEE;
+	background-color: transparent;
+}
+.navbar-default .navbar-text {
+	/* color: #FFF; */
+	color: #ffd900;
+}
+.navbar-default .navbar-nav > li > a {
+  color: #FFF; 
+  /* color: #ffd900; */
+}
+.navbar-default .navbar-nav > li > a:hover,
+.navbar-default .navbar-nav > li > a:focus {
+	color: #FFF;
+	background-color: #0C2563;
+	box-shadow: inset  0 -5px 0 #FF6A00;
+	transition: box-shadow .2s ease-in;
+}
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .active > a:hover,
+.navbar-default .navbar-nav > .active > a:focus {
+	color: #FFF;
+	background-color: #0C2563;
+	box-shadow: inset  0 -5px 0 #FF6A00;
+}
+.dropdown-menu > .active > a,
+.dropdown-menu > .active > a:hover,
+.dropdown-menu > .active > a:focus {
+	color: #fff;
+	text-decoration: none;
+	background-color: #0C2563;
+	outline: 0;
+}
+.navbar-default .navbar-nav > .open > a,
+.navbar-default .navbar-nav > .open > a:hover,
+.navbar-default .navbar-nav > .open > a:focus {
+	color: #fff;
+	background-color: #0C2563;
+	box-shadow: inset  0 -5px 0 #FF6A00;
+}
+.dropdown-menu{
+	border-radius:0px;
+	box-shadow: inset  0 -5px 0 #FF6A00;
+}
+.dropdown-menu > li > a {
+	font-size:12px;
+}
+
+
+/* Navbar Search */
+
+.search{
+	padding:15px 15px 15px;
+	color: #ffd900;	
+}
+.search input[type=search] {
+	width: 80px;
+	cursor: pointer;
+	color: transparent;
+	background-color:transparent;
+	border: 0px ;
+	border-radius: 0px;
+	font-family: inherit;
+	font-size: 100%;
+	
+	-webkit-transition: all .1s;
+	-moz-transition: all .1s;
+	transition: all .1s;
+}
+.search .left-inner-addon .search-container {
+	color:#FFF;
+	color: #ffd900;
+    position: absolute;
+    padding: 5px 0;
+    pointer-events: none;
+}
+.search-orange{
+	padding-left:10px; 
+	color:#FF6A00;
+}
+.search input[type=search]:focus {
+	width: 350px; 
+	padding-left: 32px;
+	background-color:#FFF;
+	color: #19347D;
+	cursor: auto;
+}
+.search input:-moz-placeholder {
+	color: transparent;
+}
+.search input::-webkit-input-placeholder {
+	color: transparent;
+}
+.dropdown-full {
+  position: fixed;
+  top: 59px; 
+  width: 100%;
+}
+@media only screen and (max-width: 768px){
+	.dropdown-full {
+		top:57px;
+	}
+}
+.product-container{
+	padding:10px 0 10px 0;
+}
+.product-container a{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:15px;
+	letter-spacing:1px;
+	line-height:20px;
+	text-decoration:none;
+}
+
+.product-container p > a,
+.product-container p{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:12px;
+	line-height:11px;
+}
+a.product{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:24px;
+}
+.events-container,
+.support-container{
+	padding:15px 0 15px 0;
+}
+.events-container p ,
+.support-container p {
+	line-height:11px;
+}
+.events-container a,
+.support-container a{
+	letter-spacing:1px;
+	text-decoration:none;
+}
+.dropdown-user{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	top: 59px;
+	min-width:204px;
+	left:0;
+}
+@media only screen and (max-width: 768px){
+	.dropdown-user {
+		top:57px;
+		width: 100%;
+	}
+}
+.dropdown-user >li a{
+	font-size:15px;
+	text-decoration:none;
+}
+
+
+/***************icon play*******************/
+round: #eee;
+  border-radius: 4px;
+  color: #333;
+}
+
+.menu a:hover {
+  background: #ddd;
+}
+
+.submenu {
+  display: none;
+}
+
+.fontStyle{
+	font-family: 'Montserrat', 'sans-serif' !important;
+	font-weight: bold;
+	font-size: 13px;
+	padding-top:20px;
+}
+
+.font-res{
+	font-family: 'Montserrat', 'sans-serif' !important;
+	font-weight: bold;
+	font-size: 16px;
+}
+
+ound: #eee;
+  border-radius: 4px;
+  color: #333;
+}
+
+.menu a:hover {
+  background: #ddd;
+}
+
+.submenu {
+  display: none;
+}
+
+.fontStyle{
+	font-family: 'Montserrat', 'sans-serif' !important;
+	font-weight: bold;
+	font-size: 13px;
+	padding-top:20px;
+}
+
+.font-res{
+	font-family: 'Montserrat', 'sans-serif' !important;
+	font-weight: bold;
+	font-size: 16px;
+}
+
+/*suggestions*/
+.suggestions-container {
+    display: none;               
+    position: absolute;          
+    top: 100%;                   
+    left: 0;
+    width: 100%;                 
+    background: #fff;
+    border: 1px solid #ccc;
+    /* border-radius: 6px; */
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    z-index: 1000;
+    max-height: 200px;           
+    overflow-y: auto;
+    font-family: Arial, sans-serif;
+}
+
+.suggestions-container div {
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.suggestions-container div:hover {
+    background-color: #f0f0f0;
+}
+
+.suggestions-container .no-result {
+    color: #999;
+    cursor: default;
+}
+
+
+/* Center "No results found" */
+.suggestions-container .no-result {
+    color: #999;
+    cursor: default;
+    display: flex;           
+    justify-content: center; 
+    align-items: center;     
+    height: 50px;            
+    font-style: italic;
+}
+
+
+
+.hide-1252 {
+    display: none !important;
+}
+
+.show-1252 {
+    display: block !important;
+}
+
+/* when screen width is 1252px or below */
+@media (max-width: 1252px) {
+    .hide-1252 {
+        display: block !important;
+    }
+
+    .show-1252 {
+        display: none !important;
+    }
+}
+
+
+
+

@@ -1,0 +1,218 @@
+/*
+	promo
+*/
+/********************************* Container settings ****************************/
+@media (min-width: 1300px) {
+  .container {
+    width: 1270px;
+  }
+}
+@media (min-width: 1400px) {
+  .container {
+    width: 1370px;
+  }
+}
+/********************************************************************************/
+.promos{
+	padding:30px 0 30px 0;
+	min-height: -webkit-calc(100vh - 168px);
+	min-height: -moz-calc(100vh - 168px);
+	min-height: -ms-calc(100vh - 168px);
+	min-height: -o-calc(100vh - 168px);
+	min-height: calc(100vh - 168px);
+}
+.promo-title{
+	padding:3px 0 3px 10px;
+	font-size:18px;
+	font-weight:bold;
+	color:#FFF;
+	background: #FF6A00; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#FF6A00, #E04700); /* For Microsoft */
+	background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+	background: -ms-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+	background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+	border-color: #E87400;
+}
+.promo-detail{
+	padding-bottom:10px;
+	background: #0046B0; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+	background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+	background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+	border-color: #19347D;
+}
+.promo-detail > p{
+	line-height:18px;
+ 	padding:10px 10px 0 10px;
+  	color: #ffffff;
+}
+.promo-detail >div > a{
+	margin-right:8px;
+	letter-spacing:0.6px;
+	font-weight:bold;
+	font-size:18px;
+	padding:0px 7px;
+}
+.learn-more{
+	bottom:0;
+	margin-left: 12px;
+	margin-left: 150px;
+	right: 0;
+}
+.learn-more > a{
+	font-size:12px;
+	font-size:18px;
+	margin-right:10px;
+}
+/***************icon play*******************/
+.hvr-icon-forward {
+  padding-right: 2.2em;
+}
+.hvr-icon-forward:before {
+	content: "\f144";
+}
+
+.int-pkg1{
+
+    	width: 320px;
+    	min-height: 480px;
+    	height: auto;
+    	display: inline-flex;
+	flex-direction: column;
+  	margin-top: 30px;
+	margin-left: 5px;
+	margin-right: 5px;
+	vertical-align: top;	
+	box-shadow: 0 1px 4px #5C5C5C;
+	border-radius: 25px;
+}
+
+div#wrapper1
+{
+    width: 100%;
+    text-align: center;
+    margin: auto;
+    margin-bottom: 0px;
+}
+
+.row1 > .title img{
+	border-top-right-radius: 25px;
+	border-top-left-radius: 25px;
+}
+.row1 > .advisory-detail-image {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
+.row1 > .advisory-detail-image > .advisory-detail-image__media {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+
+.row1 {
+	box-shadow: 0 1px 4px #5C5C5C;
+	border-radius: 25px;
+}
+
+.row1 > .boost p {
+	font-size: 15px;
+	color:#001c43;
+	font-family: 'Montserrat', sans-serif;
+	font-weight: 700;
+	margin-left: 13px;
+	text-align: left;
+	margin-right: 10px;
+
+}
+
+.int-pkg1 > .boost h5{
+	font-size: 15px;
+	color:#001c43;
+	font-family: 'Montserrat', sans-serif;
+	font-weight: 900;
+	margin-left: 13px;
+	text-align: left;
+	margin-top: 15px;
+	margin-bottom: 2px;
+	margin-right: 10px;
+}
+
+.int-pkg1 > .boost p{
+	font-size:13px;
+	color:#001c43;
+	font-family: 'Montserrat', sans-serif;
+	font-weight: 600;
+	margin-left: 13px;
+	text-align: left;
+	margin-right: 10px;
+
+
+}
+
+.int-pkg1 > .title img {
+	border-top-right-radius: 25px; 
+	border-top-left-radius: 25px;
+}
+
+
+.noteTest2 {
+	font-family: 'Montserrat', sans-serif;
+	font-weight: 800;
+	color:#001c43;
+	font-size:33px;
+	margin-top: 35px;
+}
+
+
+.int-pkg1 > .btnStyle{
+	text-align: left;
+	margin: 20px 13px 22px;
+	position: static;
+	flex-shrink: 0;
+}
+
+
+.int-pkg1 > .boost {
+	height: auto;
+	flex: 1 0 auto;
+}
+@media only screen and (min-width: 1024px) {
+	.int-pkg1 > .btnStyle{
+		/*bottom: 15%;*/
+		/*bottom:3%*/
+	}
+}
+
+@media screen and (max-width: 600px) {
+  .bHide{
+    visibility: hidden;
+    clear: both;
+    float: left;
+    margin: 10px auto 5px 20px;
+    width: 28%;
+    display: none;
+  }
+}
+
+@media only screen and (min-width: 960px) {
+  .sHide{
+    visibility: hidden;
+    clear: both;
+    float: left;
+    margin: 10px auto 5px 20px;
+    width: 28%;
+    display: none;
+  }
+
+
+}
+
+

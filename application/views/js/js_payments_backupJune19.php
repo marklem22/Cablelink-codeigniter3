@@ -1,0 +1,312 @@
+<script>
+	$("form#payFormCcard").submit(function(e){
+		e.preventDefault();
+		var datafromform = new FormData($(this)[0]);
+
+		$.ajax({
+                type: 'ajax',
+                method: 'post',
+                async: false,
+                url: '<?php echo  base_url() ?>Payments/securedata',
+				data: datafromform,
+				contentType: false,
+	            processData: false,
+                // dataType: 'json',
+                success: function(output){
+					var obj = $.parseJSON(output);
+					$.each(obj, function(key,value){
+						if(!value && key!=='secureHash' && key!=='orderRef'){
+							const target = document.getElementById(key);
+							removeError(target);
+                    	}else if(value && key!=='secureHash' && key!=='orderRef'){
+                    	    // $('#'+key).addClass('has-error has-feedback');
+                    	    // $('#'+key).attr('data-content',value);
+							const target = document.getElementById(key);
+							showError(target, value);
+
+							const step1 = document.getElementById("step1");
+							const step2 = document.getElementById("step2");
+	  						const hasError = step1.querySelector("label.error, div.error");
+							const hasError2 = step2.querySelector("label.error, div.error");
+	  						if (hasError) {
+	  						  const stepCircle = document.querySelector("#act1 .circle");
+	  						  stepCircle.classList.add("error-circle");
+	  						}
+							if (hasError2) {
+	  						  const stepCircle = document.querySelector("#act2 .circle");
+	  						  stepCircle.classList.add("error-circle");
+	  						}
+                    	}
+						else if(key==='secureHash' || key==='orderRef'){
+							document.getElementsByName(key)[0].value = value;
+							if(key==='orderRef'){
+								HTMLFormElement.prototype.submit.call(document.getElementById("payFormCcard"));
+							}
+						}
+						// document.getElementById("loader").style.display = "none";
+					});					
+                }
+            });
+	});
+
+	//---------function for showing errors or null
+	function showError(input, message) {
+	  removeError(input); 
+	  
+	 	const error = document.createElement("div"); 
+
+		//setting styles and message for error
+	 	error.className = "text-danger small";
+		 error.style.color = "#f6685e" /*#f44336*/
+	 	error.style.width = "295px"; //295px
+	 	error.style.position = "absolute";
+	 	error.style.left = "29px";  
+	 	error.style.letterSpacing = "1.8px";
+	 	error.style.paddingTop = "5px";
+		// error.style.fontWeight = "bold";
+		error.innerText = message;
+		//setting styles and message for error
+
+		//appending error
+	 	input.parentNode.appendChild(error);
+	  //createElement div for error
+
+	  // putting error design for label and input
+	  const label = input.nextElementSibling;
+	  label.className = "error";
+	  input.classList.remove('bordernoerror');
+	  input.classList.add('bordererror');
+	  //end
+	  const next = document.getElementById("next");
+	  const Sub = document.getElementById("sub");
+
+	  Sub.classList.add('blockedButton');
+	  Sub.classList.remove('suButton');
+
+	  next.classList.add('blockedButton');
+	  next.classList.remove('suButton');
+	}
+
+	function removeError(input) {
+	  // removing error design for label and input
+	  const label = input.nextElementSibling;
+	  label.className = "noerror";
+	  input.classList.remove('bordererror');
+	  input.classList.add('bordernoerror');
+	  //end
+
+	  const next = input.nextElementSibling.nextElementSibling;
+	  if (next && next.classList.contains("text-danger")) {
+	    next.remove();
+	  }
+	}
+
+
+	function showStep2() {
+
+		// // var datafromform = new FormData($(this)[0]);
+		let fname = document.getElementById("customer_firstName").value;
+		let lname = document.getElementsByName("customer_lastName")[0].value;
+		let contactnum = document.getElementsByName("customer_phone")[0].value;
+
+		if(fname != '' && lname != '' && contactnum != ''){
+    		document.getElementById('step1').style.display = 'none';
+    		document.getElementById('step2').style.display = 'block';
+			document.getElementById('step1instruct').style.display = 'none';
+			document.getElementById('step2instruct').style.display = 'block';
+			// document.getElementById('progressBar').style.width = '100%';
+			const act2 = document.getElementById('act2');
+			const line = document.getElementById('line');
+			act2.classList.add('active');
+			line.classList.add('accross');
+		}
+  	}
+
+
+	document.getElementById('customer_phone').addEventListener('input', function (e) {
+	  this.value = this.value.replace(/\D/g, '').slice(0, 11); 
+	});
+
+	document.getElementById('customer_account_id').addEventListener('input', function (e) {
+	  this.value = this.value.slice(0, 9); 
+	});
+
+	document.getElementById('amount').addEventListener('input', function (e) {
+	//   this.value = this.value.replace(/\D/g, ''); 
+	  this.value = this.value.replace(/[^0-9.]/g, '');          
+	  this.value = this.value.replace(/^(\d*\.\d{0,2}).*$/, '$1'); 
+	  this.value = this.value.replace(/(\..*)\./g, '$1');    
+	  this.value = this.value.replace(/,/g, '').replace(/\B(?=(\d{3})+(?=\.\d*|$))/g, ',');
+	});
+
+	document.addEventListener('DOMContentLoaded', function () {
+    // Step 1 listener
+    const firstName = document.getElementById('customer_firstName');
+    const lastName = document.getElementById('customer_lastName');
+    const phone = document.getElementById('customer_phone');
+
+	const nextBtn = document.getElementById('next');
+	const c1 = document.getElementById('c1');
+
+		function isNumber(value) {
+		  return !isNaN(Number(value));
+		}
+
+    	function checkStep1Fields() {
+    	    nextBtn.disabled = !(firstName.value.trim() && lastName.value.trim() && phone.value.trim());
+			
+			if(!(firstName.value.trim() && lastName.value.trim() && phone.value.trim() && phone.value.length==11 && isNumber(phone.value) && phone.value.slice(0,2)==09)){
+			nextBtn.classList.add('blockedButton');
+			nextBtn.classList.remove('suButton');
+			}else{
+			nextBtn.classList.add('suButton');
+			nextBtn.classList.remove('blockedButton');
+			c1.classList.remove('error-circle');
+			}
+    	}
+
+
+    firstName.addEventListener('input', checkStep1Fields);
+    lastName.addEventListener('input', checkStep1Fields);
+	phone.addEventListener('input', checkStep1Fields);
+
+    nextBtn.addEventListener('click', function () {
+        attachListenersForStep2();
+    });
+
+    // Step 2 setup
+    function attachListenersForStep2() {
+        const acc = document.getElementById('customer_account_id');
+        const amount = document.getElementById('amount');
+		const submitBtn = document.getElementById('sub');
+		// const policy = document.getElementById('clpolicy');
+
+		function isNumber(value) {
+		  return !isNaN(Number(value));
+		}
+
+		function checkStep2Fields() {
+			// console.log(policy.checked);
+            submitBtn.disabled = !(acc.value.trim() && amount.value.trim());
+			if(!(acc.value.trim() && isNumber(acc.value) && acc.value.length==9 && amount.value.trim() && amount.value.slice(0, 1) != 0 && amount.value.slice(0,1) != '.')){ // && policy.checked
+				submitBtn.classList.add('blockedButton');
+				submitBtn.classList.remove('suButton');
+			}else{
+				submitBtn.classList.add('suButton');
+				submitBtn.classList.remove('blockedButton');
+			}
+        }
+
+        acc.addEventListener('input', checkStep2Fields);
+        amount.addEventListener('input', checkStep2Fields);
+		// policy.addEventListener('click', checkStep2Fields);
+        // Initial check (in case autofill or back navigation)
+        checkStep2Fields();
+
+    }
+
+    // Initial check
+    checkStep1Fields();
+	});
+
+
+	function goBack(){
+		document.getElementById('step1').style.display = 'block';
+    	document.getElementById('step2').style.display = 'none';
+		document.getElementById('step1instruct').style.display = 'block';
+		document.getElementById('step2instruct').style.display = 'none';
+		// document.getElementById('progressBar').style.width = '50%';
+		const act1 = document.getElementById('act1');
+		const act2 = document.getElementById('act2');
+		const line = document.getElementById('line');
+		act1.classList.add('active');
+		act2.classList.remove('active');
+		line.classList.remove('accross');
+
+		const hasError = document.querySelector('#step1 .error') !== null;
+		const nextBtn = document.getElementById('next');
+		if (hasError) {
+			nextBtn.classList.add('blockedButton');
+			nextBtn.classList.remove('suButton');
+		}else{
+			nextBtn.classList.remove('blockedButton');
+			nextBtn.classList.add('suButton');
+		}
+	}
+
+	  function validate(field){
+		
+		//conditions
+		var  phone = (field.value.length!=11 || field.value.slice(0, 2) != 09 && field.value.length == 11);
+		var  acc = (!/^\d+$/.test(field.value) || field.value.length!=9);
+		var  amount = (field.value.slice(0, 1) == 0 || field.value.slice(0, 1) == ".");
+		var  fname = false;
+		var  lname = false;
+
+
+		//label		
+		const label = field.nextElementSibling;
+		
+		// myBlock:{
+		if(field.id == "customer_phone"){
+			var condition = phone;
+			var message = "Invalid mobile number";
+			var cerror = document.getElementById('c1');
+		}else if(field.id == "customer_account_id"){
+			var condition = acc;
+			var message = "Invalid account number";
+			var cerror = document.getElementById('c2');
+		}else if(field.id == "amount"){
+			var condition = amount;
+			var message = "Invalid amount";
+			var cerror = document.getElementById('c2');
+		}else if(field.id == "customer_firstName"){
+			var condition = fname;
+			var message = "Invalid first name";
+			var cerror = document.getElementById('c1');
+		}else if(field.id == "customer_lastName"){
+			var condition = lname;
+			var message = "Invalid last name";
+			var cerror = document.getElementById('c1');
+		}
+		// else if(test.id == "clpolicy"){
+		// 	break myBlock;
+		// }
+
+		const desLabel = label;
+
+		if(condition){
+		  removeError(field); 
+		  const error = document.createElement("div");
+	 	  error.className            = "text-danger small";
+		  error.style.color          = "#f6685e" /*#f44336*/
+	 	  error.innerText            = message;
+	 	  error.style.width          = "295px";
+	 	  error.style.position       = "absolute";
+	 	  error.style.left           = "29px";  
+	 	  error.style.letterSpacing  = "1.8px";
+	 	  error.style.paddingTop     = "5px";
+	 	  field.parentNode.appendChild(error);
+
+		  desLabel.classList.add("error");
+		  cerror.classList.add("error-circle");
+		}else{
+		  removeError(field); 
+		  desLabel.classList.add("noerror");
+		  cerror.classList.remove("error-circle");
+		}
+		}
+    	//   return false;
+    	// }
+	// } // end for myBlock
+
+
+	const form = document.getElementById('payFormCcard');
+	const inputs = form.querySelectorAll('input');
+	
+	inputs.forEach(input => {
+	  input.addEventListener('input', function () {
+		validate(this); 
+	  });
+	});
+</script>

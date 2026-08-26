@@ -1,0 +1,3 @@
+(7224, '002047560', 'Emerald Mae Sorigao', 'emeraldmaeb_sorigao@yahoo.com', '144a48bd9dd7b5d4bb23d
+
+(TEMPORARY REMOVE) ERROR LINE SQL WHILE IMPORTING

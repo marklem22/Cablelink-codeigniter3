@@ -1,0 +1,26 @@
+@charset "utf-8";
+/* CSS Document for header */
+.bordered{
+	border:1px solid #000;
+}
+#container {
+	min-height:100%;
+    position:relative;
+}
+#header {
+	padding:25px;
+}
+#body {
+	padding-bottom:0px;
+}
+#footer {
+	font-size:11px;
+  	position:absolute;
+   	width:100%;
+	height:auto;
+   	background: #0046B0; /* For browsers that do not support gradients */
+	background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+	background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+	background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+	background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}

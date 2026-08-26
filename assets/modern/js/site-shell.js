@@ -1,0 +1,826 @@
+/* Standalone prototype shell. In CI3, replace loadShell() with header/footer views. */
+(function () {
+  'use strict';
+  var page = document.body.dataset.navPage || document.body.dataset.page || '';
+  var primaryLinks = [
+    { page: 'home', href: '#home', label: 'Home' },
+    // { page: 'about', href: 'about', label: 'About Us' },
+    { page: 'services', href: 'services', label: 'Services' },
+    { page: 'promos', href: 'promos', label: 'Promos' },
+    { page: 'payment', href: 'payment-facilities#payment-facilities', label: 'Payment Facilities' },
+    { page: 'support', href: 'support', label: 'Support' },
+    { page: 'advisories', href: 'advisories', label: 'Advisories' },
+    { page: 'contact', href: 'contact', label: 'Contact Us' }
+  ];
+  var config = window.CableLinkConfig || { externalLinks: {} };
+  function removeLegacyShell() {
+    var legacyHeader = document.querySelector('body > .site-header');
+    var legacyMobile = document.querySelector('body > .mob-menu');
+    var legacyFooter = document.querySelector('body > footer:not(.global-footer)');
+    if (legacyHeader) legacyHeader.remove();
+    if (legacyMobile) legacyMobile.remove();
+    if (legacyFooter) legacyFooter.remove();
+    document.querySelectorAll('#privacy-entry-modal').forEach(function (modal) { modal.remove(); });
+  }
+  function setActiveLink(scope) {
+    scope.querySelectorAll('[data-page-link]').forEach(function (link) {
+      if (link.dataset.pageLink === page) link.setAttribute('aria-current', 'page');
+    });
+  }
+  function configureExternalLinks(scope) {
+    var available = 0;
+    scope.querySelectorAll('[data-config-link]').forEach(function (link) {
+      var key = link.dataset.configLink;
+      var href = (config.externalLinks && config.externalLinks[key]) || link.getAttribute('href');
+
+      if (!href) {
+        link.hidden = true;
+        link.removeAttribute('href');
+        return;
+      }
+
+      link.href = href;
+      link.hidden = false;
+      available += 1;
+    });
+
+    scope.querySelectorAll('.global-footer__social').forEach(function (group) {
+      group.hidden = available === 0;
+      if (group.parentElement) {
+        group.parentElement.classList.toggle('global-footer-inner--no-social', available === 0);
+      }
+    });
+  }
+  function configurePlaceholderLinks(scope) {
+    scope.querySelectorAll('[data-config-placeholder-link]').forEach(function (link) {
+      var key = link.dataset.configPlaceholderLink;
+      var href = config.externalLinks && config.externalLinks[key];
+
+      if (href) {
+        link.href = href;
+        link.removeAttribute('aria-disabled');
+        link.classList.remove('is-placeholder');
+      } else {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+        link.classList.add('is-placeholder');
+        link.title = 'Destination pending client confirmation';
+      }
+    });
+  }
+  function ensurePrimaryNavigation(header) {
+    var nav = header.querySelector('.global-nav');
+    var headerInner = header.querySelector('.global-header-inner');
+
+    if (!headerInner) return;
+    if (!nav) {
+      var primaryNav = document.createElement('nav');
+      primaryNav.className = 'global-primary-nav';
+      primaryNav.setAttribute('aria-label', 'Primary navigation');
+      nav = document.createElement('ul');
+      nav.className = 'global-nav';
+      primaryNav.appendChild(nav);
+      headerInner.insertBefore(primaryNav, headerInner.querySelector('.global-cta'));
+    }
+    var retiredLink = nav.querySelector('[data-page-link="internet-plans"]');
+    if (retiredLink) retiredLink.closest('li').remove();
+
+    primaryLinks.forEach(function (item) {
+      var link = nav.querySelector('[data-page-link="' + item.page + '"]');
+      var listItem;
+
+      if (link) return;
+      listItem = document.createElement('li');
+      link = document.createElement('a');
+      link.dataset.pageLink = item.page;
+      link.href = item.href;
+      link.textContent = item.label;
+      listItem.appendChild(link);
+      nav.appendChild(listItem);
+    });
+
+    if (!header.querySelector('.global-cta')) {
+      var cta = document.createElement('a');
+      cta.className = 'btn global-cta';
+      cta.href = 'get-connected';
+      cta.textContent = 'Get Connected';
+      headerInner.appendChild(cta);
+    }
+  }
+  function ensureMobileNavigation(mobile) {
+    var linkList;
+
+    if (!mobile) {
+      mobile = document.createElement('nav');
+      mobile.className = 'global-mobile-menu';
+      document.body.prepend(mobile);
+    }
+
+    mobile.id = 'mobile-navigation';
+    mobile.setAttribute('aria-label', 'Mobile navigation');
+    mobile.setAttribute('aria-hidden', 'true');
+    linkList = mobile.querySelector('.global-mobile-menu__links');
+    if (!linkList) {
+      linkList = document.createElement('div');
+      linkList.className = 'global-mobile-menu__links';
+      mobile.querySelectorAll('a:not(.global-cta)').forEach(function (link) {
+        linkList.appendChild(link);
+      });
+      mobile.insertBefore(linkList, mobile.querySelector('.global-cta'));
+    }
+    var retiredMobileLink = linkList.querySelector('[data-page-link="internet-plans"]');
+    if (retiredMobileLink) retiredMobileLink.remove();
+    primaryLinks.forEach(function (item) {
+      if (linkList.querySelector('[data-page-link="' + item.page + '"]')) return;
+      var link = document.createElement('a');
+      link.dataset.pageLink = item.page;
+      link.href = item.href;
+      link.textContent = item.label;
+      linkList.appendChild(link);
+    });
+    if (!mobile.querySelector('.global-cta')) {
+      var cta = document.createElement('a');
+      cta.className = 'btn global-cta';
+      cta.href = 'get-connected';
+      cta.textContent = 'Get Connected';
+      mobile.appendChild(cta);
+    }
+    return mobile;
+  }
+  function ensureMenuButton(header) {
+    var headerInner = header.querySelector('.global-header-inner');
+    var button = header.querySelector('.global-menu-button');
+    var icon;
+
+    if (!headerInner) return null;
+    if (!button) {
+      button = document.createElement('button');
+      button.className = 'global-menu-button';
+      button.type = 'button';
+      headerInner.appendChild(button);
+    }
+    button.setAttribute('aria-controls', 'mobile-navigation');
+    button.setAttribute('aria-label', 'Open menu');
+    button.setAttribute('aria-expanded', 'false');
+    icon = button.querySelector('.global-menu-button__icon');
+    if (!icon) {
+      button.textContent = '';
+      icon = document.createElement('span');
+      icon.className = 'global-menu-button__icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.appendChild(document.createElement('span'));
+      icon.appendChild(document.createElement('span'));
+      icon.appendChild(document.createElement('span'));
+      button.appendChild(icon);
+    }
+    return button;
+  }
+  function setupServicesMegaMenu(header) {
+    var item = header.querySelector('.global-nav__item--services');
+    var servicesLink;
+    var menu;
+    var closeTimer;
+    var suppressFocusOpen = false;
+
+    if (!item) return;
+    servicesLink = item.querySelector('.global-nav__services-link');
+    menu = item.querySelector('.mega-menu');
+    if (!servicesLink || !menu) return;
+
+    function openMenu() {
+      window.clearTimeout(closeTimer);
+      item.classList.add('is-open');
+      servicesLink.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu() {
+      window.clearTimeout(closeTimer);
+      item.classList.remove('is-open');
+      servicesLink.setAttribute('aria-expanded', 'false');
+    }
+    function scheduleClose() {
+      window.clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(function () {
+        if (!item.matches(':hover') && !item.contains(document.activeElement)) closeMenu();
+      }, 300);
+    }
+
+    servicesLink.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        openMenu();
+        menu.querySelector('.mega-menu__links a').focus();
+      }
+    });
+    item.addEventListener('mouseenter', openMenu);
+    item.addEventListener('mouseleave', scheduleClose);
+    menu.addEventListener('mouseenter', openMenu);
+    menu.addEventListener('mouseleave', scheduleClose);
+    item.addEventListener('focusin', function () {
+      if (suppressFocusOpen) {
+        suppressFocusOpen = false;
+        return;
+      }
+      openMenu();
+    });
+    item.addEventListener('focusout', function (event) {
+      if (!item.contains(event.relatedTarget)) scheduleClose();
+    });
+    menu.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', closeMenu);
+    });
+    document.addEventListener('click', function (event) {
+      if (!item.contains(event.target)) closeMenu();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && item.classList.contains('is-open')) {
+        closeMenu();
+        suppressFocusOpen = true;
+        servicesLink.focus();
+      }
+    });
+  }
+  function setupSupportMenu(header) {
+    var item = header.querySelector('.global-nav__item--support');
+    var supportLink;
+    var menu;
+    var suppressFocusOpen = false;
+
+    if (!item) return;
+    supportLink = item.querySelector('.global-nav__support-link');
+    menu = item.querySelector('.mega-menu');
+    if (!supportLink || !menu) return;
+
+    function openMenu() {
+      item.classList.add('is-open');
+      supportLink.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu(returnFocus) {
+      item.classList.remove('is-open');
+      supportLink.setAttribute('aria-expanded', 'false');
+      if (returnFocus) {
+        suppressFocusOpen = true;
+        supportLink.focus();
+      }
+    }
+
+    supportLink.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        openMenu();
+        menu.querySelector('a').focus();
+      }
+    });
+    item.addEventListener('mouseenter', openMenu);
+    item.addEventListener('mouseleave', function () {
+      if (!item.contains(document.activeElement)) closeMenu(false);
+    });
+    item.addEventListener('focusin', function () {
+      if (suppressFocusOpen) {
+        suppressFocusOpen = false;
+        return;
+      }
+      openMenu();
+    });
+    item.addEventListener('focusout', function (event) {
+      if (!item.contains(event.relatedTarget)) closeMenu(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (!item.contains(event.target)) closeMenu(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && item.classList.contains('is-open')) closeMenu(true);
+    });
+  }
+  function setupNeedHelpMenu(header) {
+    var item = header.querySelector('.global-nav__item--need-help');
+    var trigger;
+    var menu;
+    var suppressFocusOpen = false;
+
+    if (!item) return;
+    trigger = item.querySelector('.global-nav__need-help-link');
+    menu = item.querySelector('.mega-menu');
+    if (!trigger || !menu) return;
+
+    function openMenu() {
+      item.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu(returnFocus) {
+      item.classList.remove('is-open');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (returnFocus) {
+        suppressFocusOpen = true;
+        trigger.focus();
+      }
+    }
+
+    trigger.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        openMenu();
+        menu.querySelector('a').focus();
+      }
+    });
+    item.addEventListener('mouseenter', openMenu);
+    item.addEventListener('mouseleave', function () {
+      if (!item.contains(document.activeElement)) closeMenu(false);
+    });
+    item.addEventListener('focusin', function () {
+      if (suppressFocusOpen) {
+        suppressFocusOpen = false;
+        return;
+      }
+      openMenu();
+    });
+    item.addEventListener('focusout', function (event) {
+      if (!item.contains(event.relatedTarget)) closeMenu(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (!item.contains(event.target)) closeMenu(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && item.classList.contains('is-open')) closeMenu(true);
+    });
+  }
+  function ensureServicesMegaMenuHelp(header) {
+    var menu = header.querySelector('.mega-menu');
+    var inner;
+    var help;
+
+    if (!menu) return;
+    inner = menu.querySelector('.mega-menu__inner');
+    if (!inner || inner.querySelector('.mega-menu__help')) return;
+
+    help = document.createElement('aside');
+    help.className = 'mega-menu__help';
+    help.innerHTML = '<div><p class="mega-menu__help-title">Need help choosing?</p><p class="mega-menu__help-copy">Choose a direct contact channel.</p><div class="mega-menu__help-actions"><a class="btn btn-secondary mega-menu__cta" data-config-link="messenger" target="_blank" rel="noopener noreferrer" hidden>Messenger</a><a class="btn btn-secondary mega-menu__cta" data-config-link="viber" target="_blank" rel="noopener noreferrer" hidden>Viber</a><a class="btn btn-secondary mega-menu__cta" href="contact">Contact Us <span aria-hidden="true">&rarr;</span></a></div></div>';
+    inner.appendChild(help);
+  }
+  function ensureCorporateMegaMenuGroup(header) {
+    var menu = header.querySelector('.mega-menu');
+    var inner;
+    var corporate;
+    var help;
+
+    if (!menu) return;
+    inner = menu.querySelector('.mega-menu__inner');
+    if (!inner) return;
+    corporate = inner.querySelector('.mega-menu__group--corporate');
+    if (!corporate) {
+      corporate = inner.querySelector('.mega-menu__icon--corporate');
+      corporate = corporate ? corporate.closest('.mega-menu__group') : null;
+    }
+    if (!corporate) {
+      corporate = document.createElement('div');
+      help = inner.querySelector('.mega-menu__help');
+      if (help) inner.insertBefore(corporate, help);
+      else inner.appendChild(corporate);
+    }
+
+    corporate.className = 'mega-menu__group mega-menu__group--corporate';
+    if (corporate.querySelector('.mega-menu__title') && corporate.querySelector('.mega-menu__links')) return;
+    corporate.innerHTML = '<div class="mega-menu__group-heading"><span class="mega-menu__icon mega-menu__icon--corporate" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" /></svg></span><a class="mega-menu__title" href="services">Enterprise</a></div><p class="mega-menu__description">Final enterprise products and availability require client confirmation.</p><ul class="mega-menu__links"><li><a href="contact">Contact Us</a></li></ul>';
+  }
+  function loadShell() {
+    removeLegacyShell();
+    var header = document.querySelector('.global-header');
+    var mobile = document.querySelector('.global-mobile-menu');
+    if (!header) {
+      console.error('CableLink CI3 header view is missing .global-header.');
+      return;
+    }
+
+    ensurePrimaryNavigation(header);
+    mobile = ensureMobileNavigation(mobile);
+    if (mobile && header.nextElementSibling !== mobile) {
+      header.insertAdjacentElement('afterend', mobile);
+    }
+    var button = ensureMenuButton(header);
+    ensureCorporateMegaMenuGroup(header);
+    ensureServicesMegaMenuHelp(header);
+    configureExternalLinks(document);
+    configurePlaceholderLinks(document);
+    document.querySelectorAll('[data-current-year]').forEach(function (year) {
+      year.textContent = String(new Date().getFullYear());
+    });
+    setActiveLink(header);
+    if (mobile) setActiveLink(mobile);
+    setupServicesMegaMenu(header);
+    setupSupportMenu(header);
+    setupNeedHelpMenu(header);
+    setupPrivacyModal();
+
+    function setMobileMenu(open, returnFocus) {
+      if (!mobile || !button) return;
+      mobile.classList.toggle('is-open', open);
+      mobile.setAttribute('aria-hidden', String(!open));
+      button.classList.toggle('is-open', open);
+      button.setAttribute('aria-expanded', String(open));
+      button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      document.documentElement.classList.toggle('is-mobile-menu-open', open);
+      document.body.classList.toggle('is-mobile-menu-open', open);
+      if (open) {
+        var firstLink = mobile.querySelector('a');
+        if (firstLink) firstLink.focus();
+      } else if (returnFocus) {
+        button.focus();
+      }
+    }
+
+    if (button && mobile) {
+      button.addEventListener('click', function () {
+        setMobileMenu(!mobile.classList.contains('is-open'), false);
+      });
+      mobile.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () { setMobileMenu(false, false); });
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && mobile.classList.contains('is-open')) {
+          setMobileMenu(false, true);
+        }
+        if (event.key === 'Tab' && mobile.classList.contains('is-open')) {
+          var focusable = [button].concat(Array.from(mobile.querySelectorAll('a')));
+          var currentIndex = focusable.indexOf(document.activeElement);
+          var nextIndex;
+          if (currentIndex === -1) return;
+          nextIndex = event.shiftKey ? currentIndex - 1 : currentIndex + 1;
+          if (nextIndex < 0) nextIndex = focusable.length - 1;
+          if (nextIndex >= focusable.length) nextIndex = 0;
+          event.preventDefault();
+          focusable[nextIndex].focus();
+        }
+      });
+      document.addEventListener('click', function (event) {
+        if (mobile.classList.contains('is-open') && !mobile.contains(event.target) && !button.contains(event.target)) {
+          setMobileMenu(false, false);
+        }
+      });
+      var desktopQuery = window.matchMedia('(min-width: 1051px)');
+      var closeOnDesktop = function (event) { if (event.matches) setMobileMenu(false, false); };
+      if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', closeOnDesktop);
+      else if (desktopQuery.addListener) desktopQuery.addListener(closeOnDesktop);
+    }
+    setupSiteSearch(function () { setMobileMenu(false, false); });
+  }
+  function setupSiteSearch(closeMobileMenu) {
+    var modal = document.getElementById('site-search-modal');
+    var form;
+    var input;
+    var status;
+    var results;
+    var previousFocus = null;
+    var entries = [
+
+      /* ── PAGES ─────────────────────────────────────────────────────── */
+      { category: 'Page', title: 'Home', description: 'CableLink internet and Cable TV homepage.', href: '', keywords: 'home welcome overview' },
+      { category: 'Page', title: 'Services', description: 'Residential internet, Cable TV, bundled plans, and enterprise services.', href: 'services', keywords: 'services residential commercial enterprise selection' },
+      { category: 'Page', title: 'Internet Plans', description: 'Review CableLink residential internet plan options.', href: 'internet-plans', keywords: 'internet iblaze fiberlink residential plans' },
+      { category: 'Page', title: 'Plans & Pricing', description: 'Compare all CableLink plan groups and pricing.', href: 'plans#bundle-groups', keywords: 'plans pricing bundles supercharged turbocharged' },
+      { category: 'Page', title: 'Channel Line-up', description: 'Browse the current Cable TV channel line-up.', href: 'channels', keywords: 'cable tv channels lineup basic lite plus' },
+      { category: 'Page', title: 'Promos', description: 'Browse current CableLink promotional offers.', href: 'promos', keywords: 'promos offers deals promotions' },
+      { category: 'Page', title: 'Payment Facilities', description: 'Find payment methods, partners, offices, and auto-debit enrollment.', href: 'payment-facilities', keywords: 'payments banks auto debit billing offices partners' },
+      { category: 'Page', title: 'Support & FAQs', description: 'Billing, account, and technical support for subscribers and new customers.', href: 'support', keywords: 'support faq help troubleshooting billing account' },
+      { category: 'Page', title: 'Contact Us', description: 'CableLink contact and messaging options.', href: 'contact', keywords: 'contact hotline email messenger viber instagram offices' },
+      { category: 'Page', title: 'Advisories', description: 'Channel, service, alarm, and outage advisories.', href: 'advisories', keywords: 'advisories channel service alarms outages maintenance' },
+      { category: 'Page', title: 'Get Connected', description: 'Check serviceability and begin a CableLink subscription application.', href: 'get-connected', keywords: 'apply application availability coverage get connected sign up' },
+      { category: 'Page', title: 'About Us', description: 'CableLink company information, mission, and milestones.', href: 'about', keywords: 'about company mission vision profile milestones history' },
+      { category: 'Page', title: 'Privacy Notice', description: 'CableLink data privacy notice and policy.', href: 'privacy', keywords: 'privacy notice policy data personal information' },
+      { category: 'Page', title: 'Careers', description: 'Career and employment opportunities at CableLink.', href: 'careers', keywords: 'careers jobs employment hiring' },
+
+      /* ── SERVICES ───────────────────────────────────────────────────── */
+      { category: 'Service', title: 'Residential Internet — iBlaZe (DOCSIS)', description: 'Cable internet shared through existing cable TV infrastructure. Available in Supercharged and Turbocharged tiers.', href: 'plans?line=iblaze#bundle-groups', keywords: 'iblaze docsis residential internet cable shared supercharged turbocharged' },
+      { category: 'Service', title: 'Residential Internet — FiberLink (FTTH)', description: 'Dedicated fiber-optic cable direct to your home. Available in Supercharged and Turbocharged tiers.', href: 'plans?line=fiberlink#bundle-groups', keywords: 'fiberlink ftth fiber to the home residential internet dedicated supercharged turbocharged' },
+      { category: 'Service', title: 'Cable TV — Basic 495, Basic Lite, Basic Plus', description: 'Cable TV packages for Digitally Activated areas: Basic 495 (65 ch), Basic Lite (53 ch), Basic Plus (126 ch).', href: 'plans?filter=cable#bundle-groups', keywords: 'cable tv basic 495 65 channels basic lite 53 basic plus 126 digitally activated' },
+      { category: 'Service', title: 'Bundled Plans — Supercharged & Turbocharged', description: 'Supercharged bundles Internet + Basic Plus. Turbocharged bundles Internet + Basic Lite.', href: 'plans#bundle-groups', keywords: 'bundle bundled plans supercharged turbocharged internet cable combo basic plus basic lite' },
+      { category: 'Service', title: 'Enterprise Services', description: 'Business and enterprise service enquiries — contact CableLink to discuss requirements and availability.', href: 'contact', keywords: 'enterprise business commercial corporate service enquiry' },
+
+      /* ── PLANS ──────────────────────────────────────────────────────── */
+      /* Supercharged = Internet + Basic Plus (126 ch) */
+      { category: 'Plan', title: 'Supercharged iBlaZe@Home — from ₱588/mo', description: 'DOCSIS cable internet + Basic Plus (126 channels). Tiers: 20, 30, 35, 50, 88, 120 Mbps.', href: 'plans?filter=supercharged&line=iblaze#bundle-groups', keywords: 'supercharged iblaze docsis 20mbps 30mbps 35mbps 50mbps 88mbps 120mbps 588 888 999 1088 1388 1699 basic plus 126 channels' },
+      { category: 'Plan', title: 'Supercharged FiberLink@Home — from ₱888/mo', description: 'FTTH fiber + Basic Plus (126 channels). Tiers: 50, 75, 88, 188, 300 Mbps.', href: 'plans?filter=supercharged&line=fiberlink#bundle-groups', keywords: 'supercharged fiberlink fiber ftth 50mbps 75mbps 88mbps 188mbps 300mbps 888 999 1088 1388 1699 basic plus 126 channels' },
+      /* Turbocharged = Internet + Basic Lite (53 ch) */
+      { category: 'Plan', title: 'Turbocharged iBlaZe@Home — from ₱599/mo', description: 'DOCSIS cable internet + Basic Lite (53 channels). Tiers: 30, 50, 100 Mbps.', href: 'plans?filter=turbocharged&line=iblaze#bundle-groups', keywords: 'turbocharged iblaze docsis 30mbps 50mbps 100mbps 599 999 1499 basic lite 53 channels budget' },
+      { category: 'Plan', title: 'Turbocharged FiberLink@Home — from ₱599/mo', description: 'FTTH fiber + Basic Lite (53 channels). Tiers: 50, 200, 300 Mbps.', href: 'plans?filter=turbocharged&line=fiberlink#bundle-groups', keywords: 'turbocharged fiberlink fiber ftth 50mbps 200mbps 300mbps 599 999 1299 basic lite 53 channels gigabit budget' },
+      /* Tier-only combos */
+      { category: 'Plan', title: 'All Supercharged Plans — iBlaZe & FiberLink', description: 'Internet + Basic Plus (126 ch). iBlaZe DOCSIS from ₱588 and FiberLink FTTH from ₱888.', href: 'plans?filter=supercharged#bundle-groups', keywords: 'supercharged all plans iblaze fiberlink docsis fiber ftth basic plus 126 bundle' },
+      { category: 'Plan', title: 'All Turbocharged Plans — iBlaZe & FiberLink', description: 'Internet + Basic Lite (53 ch). iBlaZe DOCSIS from ₱599 and FiberLink FTTH from ₱599.', href: 'plans?filter=turbocharged#bundle-groups', keywords: 'turbocharged all plans iblaze fiberlink docsis fiber ftth basic lite 53 bundle budget' },
+      /* Line-only combos */
+      { category: 'Plan', title: 'All iBlaZe Plans — Supercharged & Turbocharged', description: 'DOCSIS cable internet plans. Supercharged (Basic Plus) from ₱588, Turbocharged (Basic Lite) from ₱599.', href: 'plans?line=iblaze#bundle-groups', keywords: 'iblaze docsis all plans supercharged turbocharged cable internet 20 30 35 50 88 100 120 mbps' },
+      { category: 'Plan', title: 'All FiberLink Plans — Supercharged & Turbocharged', description: 'FTTH fiber-to-the-home plans. Supercharged (Basic Plus) from ₱888, Turbocharged (Basic Lite) from ₱599.', href: 'plans?line=fiberlink#bundle-groups', keywords: 'fiberlink fiber ftth all plans supercharged turbocharged 50 75 88 188 200 300 mbps' },
+      /* Cable TV */
+      { category: 'Plan', title: 'Basic Lite — 53 Live Channels', description: 'Entry-level cable TV for Digitally Activated areas. 53 live channels. Available standalone or as Turbocharged bundle.', href: 'plans?filter=cable#bundle-groups', keywords: 'basic lite cable tv 53 channels standalone subscription digitally activated turbocharged' },
+      { category: 'Plan', title: 'Basic 495 — 65 Live Channels', description: 'Cable TV for Digitally Activated areas. 65 live channels.', href: 'plans?filter=cable#bundle-groups', keywords: 'basic 495 cable tv 65 channels standalone subscription digitally activated' },
+      { category: 'Plan', title: 'Basic Plus — 126 Live Channels', description: 'Full cable TV for Digitally Activated areas. 126 live channels. Available standalone or as Supercharged bundle.', href: 'plans?filter=cable#bundle-groups', keywords: 'basic plus cable tv 126 channels standalone subscription digitally activated supercharged' },
+
+      /* ── PROMOS ─────────────────────────────────────────────────────── */
+      { category: 'Promo', title: 'Basic Lite, Basic 495, Basic Plus Package Promo', description: 'Cable TV package promotional offer covering Basic Lite, Basic 495, and Basic Plus subscriptions.', href: 'promos', keywords: 'promo cable tv basic lite 495 plus package offer limited' },
+      { category: 'Promo', title: "Turbocharged iBlaZe@Home Valentine's Day", description: 'Upgrade your home internet and get a FREE Basic Lite cable TV subscription when you sign up.', href: 'promos', keywords: 'promo turbocharged iblaze valentines free basic lite internet bundle offer' },
+      { category: 'Promo', title: 'Turbocharge FiberLink@Home Valentines', description: 'Fast fiber internet for going LIVE plus FREE Basic Lite cable TV on your Valentine upgrade.', href: 'promos', keywords: 'promo turbocharged fiberlink fiber valentines free basic lite internet bundle offer' },
+      { category: 'Promo', title: "Supercharged iBlaZe@Home Valentine's Day", description: 'No lag, just love — supercharged DOCSIS internet bundled with free cable TV this Valentine season.', href: 'promos', keywords: 'promo supercharged iblaze valentines free cable tv internet bundle offer' },
+      { category: 'Promo', title: 'Supercharge FiberLink@Home Valentines Day', description: 'Up to 1 Gbps fiber speed plus FREE Basic Plus cable TV — ideal for movie nights and video calls.', href: 'promos', keywords: 'promo supercharged fiberlink fiber valentines 1gbps free basic plus internet bundle offer' },
+
+      /* ── FAQ — SUBSCRIBER: SALES ────────────────────────────────────── */
+      { category: 'FAQ', title: 'Can I upgrade my cable or internet plan?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-0', keywords: 'upgrade plan cable internet subscriber sales' },
+      { category: 'FAQ', title: 'Can I downgrade my plan?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-1', keywords: 'downgrade plan subscriber sales' },
+      { category: 'FAQ', title: 'How do I know which plan is best for me?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-2', keywords: 'best plan choose subscriber sales recommendation' },
+      { category: 'FAQ', title: 'Can I add premium channels or add-on services?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-3', keywords: 'premium channels add-on services subscriber sales' },
+      { category: 'FAQ', title: 'How long does it take to activate add-on services?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-4', keywords: 'activate add-on activation time subscriber sales' },
+      { category: 'FAQ', title: 'Am I eligible for subscriber promotions?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-5', keywords: 'eligible subscriber promotions promo deals sales' },
+      { category: 'FAQ', title: 'How do I request a plan change or add-on service?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-7', keywords: 'request plan change add-on subscriber sales' },
+      { category: 'FAQ', title: 'Are there fees for changing plans?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-8', keywords: 'fees changing plans subscriber sales' },
+      { category: 'FAQ', title: 'Can I switch to a bundled cable and internet plan?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-10', keywords: 'switch bundle cable internet plan subscriber sales' },
+      { category: 'FAQ', title: 'Will my contract reset if I change my plan?', description: 'Subscriber — Sales related concerns.', href: 'support#subs-sales-related-concerns-question-11', keywords: 'contract reset plan change subscriber sales' },
+
+      /* ── FAQ — SUBSCRIBER: BILLING ──────────────────────────────────── */
+      { category: 'FAQ', title: 'When is my monthly bill due?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-0', keywords: 'monthly bill due date billing subscriber' },
+      { category: 'FAQ', title: 'How can I get a copy of my billing statement?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-1', keywords: 'billing statement copy invoice subscriber' },
+      { category: 'FAQ', title: 'What is a prorated charge?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-2', keywords: 'prorated charge billing subscriber' },
+      { category: 'FAQ', title: 'What payment methods are accepted?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-3', keywords: 'payment methods accepted billing subscriber' },
+      { category: 'FAQ', title: 'How long does it take for my payment to be posted?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-4', keywords: 'payment posted billing posting time subscriber' },
+      { category: 'FAQ', title: 'What should I do if my payment is not yet posted?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-5', keywords: 'payment not posted billing subscriber' },
+      { category: 'FAQ', title: 'What happens if I miss my due date?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-6', keywords: 'miss due date late payment billing subscriber' },
+      { category: 'FAQ', title: 'How can I avoid service interruption?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-7', keywords: 'avoid service interruption disconnection billing subscriber' },
+      { category: 'FAQ', title: 'Can I dispute a billing charge?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-8', keywords: 'dispute billing charge subscriber' },
+      { category: 'FAQ', title: 'Will I receive a refund if there is a billing error?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-9', keywords: 'refund billing error subscriber' },
+      { category: 'FAQ', title: 'Can I change my billing cycle or due date?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-10', keywords: 'change billing cycle due date subscriber' },
+      { category: 'FAQ', title: 'What information should I prepare when contacting billing support?', description: 'Subscriber — Billing related concerns.', href: 'support#subs-billing-related-concerns-question-12', keywords: 'billing support information prepare contact subscriber' },
+
+      /* ── FAQ — SUBSCRIBER: SERVICE ──────────────────────────────────── */
+      { category: 'FAQ', title: 'What should I do if my internet connection is slow?', description: 'Subscriber — Service related concerns.', href: 'support#subs-service-related-concerns-question-0', keywords: 'slow internet connection troubleshoot service subscriber' },
+      { category: 'FAQ', title: 'What should I do if I have no internet or cable connection?', description: 'Subscriber — Service related concerns.', href: 'support#subs-service-related-concerns-question-1', keywords: 'no internet no cable connection outage service subscriber' },
+
+      /* ── FAQ — NON-SUBSCRIBER: AVAILABILITY ─────────────────────────── */
+      { category: 'FAQ', title: 'Is your cable and internet service available in my area?', description: 'Non-Subscriber — Service availability.', href: 'support#non_subs-service-availability-question-0', keywords: 'service available area coverage non-subscriber availability' },
+      { category: 'FAQ', title: 'Do you offer services for both residential and business customers?', description: 'Non-Subscriber — Service availability.', href: 'support#non_subs-service-availability-question-1', keywords: 'residential business customers service availability non-subscriber' },
+
+      /* ── FAQ — NON-SUBSCRIBER: PLANS ────────────────────────────────── */
+      { category: 'FAQ', title: 'What cable and internet plans do you offer?', description: 'Non-Subscriber — Plans & Packages.', href: 'support#non_subs-plans-packages-question-0', keywords: 'plans internet cable offer packages non-subscriber' },
+      { category: 'FAQ', title: 'Can I subscribe to internet only or cable only?', description: 'Non-Subscriber — Plans & Packages.', href: 'support#non_subs-plans-packages-question-1', keywords: 'internet only cable only standalone subscribe non-subscriber plans' },
+      { category: 'FAQ', title: 'Do you offer bundled packages?', description: 'Non-Subscriber — Plans & Packages.', href: 'support#non_subs-plans-packages-question-2', keywords: 'bundled packages bundle cable internet non-subscriber plans' },
+      { category: 'FAQ', title: 'Are there promotional offers for new subscribers?', description: 'Non-Subscriber — Plans & Packages.', href: 'support#non_subs-plans-packages-question-3', keywords: 'promo promotional offers new subscribers non-subscriber plans' },
+
+      /* ── FAQ — NON-SUBSCRIBER: APPLICATION ──────────────────────────── */
+      { category: 'FAQ', title: 'How do I apply for a new subscription?', description: 'Non-Subscriber — Application & Installation.', href: 'support#non_subs-application-installation-question-0', keywords: 'apply new subscription application install non-subscriber' },
+      { category: 'FAQ', title: 'How long does installation take?', description: 'Non-Subscriber — Application & Installation.', href: 'support#non_subs-application-installation-question-1', keywords: 'installation time duration non-subscriber application' }
+    ];
+
+    if (!modal) return;
+    form = modal.querySelector('[data-site-search-form]');
+    input = document.getElementById('site-search-input');
+    status = modal.querySelector('[data-site-search-status]');
+    results = modal.querySelector('[data-site-search-results]');
+
+    function getFocusable() {
+      return Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])'));
+    }
+    function closeSearch() {
+      modal.hidden = true;
+      document.documentElement.classList.remove('is-site-search-open');
+      document.body.classList.remove('is-site-search-open');
+      if (previousFocus) previousFocus.focus();
+    }
+    function openSearch(trigger) {
+      if (typeof closeMobileMenu === 'function') closeMobileMenu();
+      previousFocus = trigger || document.activeElement;
+      modal.hidden = false;
+      document.documentElement.classList.add('is-site-search-open');
+      document.body.classList.add('is-site-search-open');
+      window.setTimeout(function () { input.focus(); }, 0);
+    }
+    function renderResults(query) {
+
+      var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+
+
+
+      // Score each entry: title matches score highest, description next, keywords last
+
+      var scored = entries.reduce(function (acc, entry) {
+
+        var titleLower = entry.title.toLowerCase();
+
+        var descLower  = entry.description.toLowerCase();
+
+        var kwLower    = entry.keywords.toLowerCase();
+
+        var haystack   = [titleLower, descLower, kwLower].join(' ');
+
+
+
+        var allMatch = terms.every(function (term) { return haystack.indexOf(term) !== -1; });
+
+        if (!allMatch) return acc;
+
+
+
+        // +4 per term in title, +2 in description, +1 in keywords, +3 verbatim full query in title
+
+        var score = 0;
+
+        terms.forEach(function (term) {
+
+          if (titleLower.indexOf(term) !== -1) score += 4;
+
+          if (descLower.indexOf(term)  !== -1) score += 2;
+
+          if (kwLower.indexOf(term)    !== -1) score += 1;
+
+        });
+
+        if (titleLower.indexOf(query.toLowerCase()) !== -1) score += 3;
+
+
+
+        acc.push({ entry: entry, score: score });
+
+        return acc;
+
+      }, []);
+
+
+
+      scored.sort(function (a, b) { return b.score - a.score; });
+
+
+
+      results.textContent = '';
+
+      if (!terms.length) {
+
+        status.textContent = 'Enter a keyword to search the current website pages.';
+
+        return;
+
+      }
+
+      if (!scored.length) {
+
+        status.textContent = 'No results match "' + query + '". Try a broader keyword.';
+
+        return;
+
+      }
+
+      status.textContent = scored.length + (scored.length === 1 ? ' result found.' : ' results found.');
+
+      scored.forEach(function (item) {
+
+        var entry = item.entry;
+
+        var card = document.createElement('article');
+
+        var header = document.createElement('div');
+
+        var badge = document.createElement('span');
+
+        var link = document.createElement('a');
+
+        var description = document.createElement('p');
+
+
+
+        card.className = 'site-search-result';
+
+        header.className = 'site-search-result__header';
+
+        badge.className = 'site-search-result__badge site-search-result__badge--' + (entry.category || 'page').toLowerCase();
+
+        badge.textContent = entry.category || 'Page';
+
+        link.href = entry.href;
+
+        link.textContent = entry.title;
+
+        if (entry.category === 'FAQ') {
+          link.addEventListener('click', closeSearch);
+        }
+
+        description.textContent = entry.description;
+
+
+
+        header.appendChild(badge);
+
+        header.appendChild(link);
+
+        card.appendChild(header);
+
+        card.appendChild(description);
+
+        results.appendChild(card);
+
+      });
+
+    }
+
+
+    document.querySelectorAll('.global-search-button, .global-mobile-search-button').forEach(function (button) {
+      button.addEventListener('click', function () { openSearch(button); });
+    });
+    modal.querySelectorAll('[data-search-close]').forEach(function (button) {
+      button.addEventListener('click', closeSearch);
+    });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      renderResults(input.value.trim());
+    });
+    input.addEventListener('input', function () {
+      renderResults(input.value.trim());
+    });
+    modal.addEventListener('keydown', function (event) {
+      var focusable;
+      var currentIndex;
+      var nextIndex;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSearch();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      focusable = getFocusable();
+      if (!focusable.length) return;
+      currentIndex = focusable.indexOf(document.activeElement);
+      nextIndex = event.shiftKey ? currentIndex - 1 : currentIndex + 1;
+      if (nextIndex < 0) nextIndex = focusable.length - 1;
+      if (nextIndex >= focusable.length) nextIndex = 0;
+      event.preventDefault();
+      focusable[nextIndex].focus();
+    });
+  }
+  function setupPrivacyModal() {
+    var modal = document.getElementById('privacy-entry-modal');
+    var continueButton;
+    var closeButtons;
+    var previousFocus = null;
+    var storageKey = 'cablelink-privacy-notice-seen-v1';
+
+    if (!modal) return;
+    continueButton = modal.querySelector('[data-privacy-continue]');
+    closeButtons = modal.querySelectorAll('[data-privacy-close]');
+
+    function hasSeenNotice() {
+      try {
+        return window.sessionStorage.getItem(storageKey) === 'true';
+      } catch (error) {
+        return false;
+      }
+    }
+    function rememberNotice() {
+      try {
+        window.sessionStorage.setItem(storageKey, 'true');
+      } catch (error) {
+        /* Session storage may be unavailable; closing still works for this page. */
+      }
+    }
+    function getFocusable() {
+      return Array.from(modal.querySelectorAll('a[href], button:not([disabled])')).filter(function (element) {
+        return !element.hidden;
+      });
+    }
+    function closeModal() {
+      rememberNotice();
+      modal.hidden = true;
+      document.documentElement.classList.remove('is-privacy-modal-open');
+      document.body.classList.remove('is-privacy-modal-open');
+      if (previousFocus) previousFocus.focus();
+    }
+    function openModal() {
+      previousFocus = document.activeElement;
+      modal.hidden = false;
+      document.documentElement.classList.add('is-privacy-modal-open');
+      document.body.classList.add('is-privacy-modal-open');
+      var focusable = getFocusable();
+      if (focusable.length) focusable[0].focus();
+    }
+
+    closeButtons.forEach(function (button) {
+      button.addEventListener('click', closeModal);
+    });
+    if (continueButton) continueButton.addEventListener('click', closeModal);
+    modal.addEventListener('keydown', function (event) {
+      var focusable;
+      var currentIndex;
+      var nextIndex;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      focusable = getFocusable();
+      if (!focusable.length) return;
+      currentIndex = focusable.indexOf(document.activeElement);
+      nextIndex = event.shiftKey ? currentIndex - 1 : currentIndex + 1;
+      if (nextIndex < 0) nextIndex = focusable.length - 1;
+      if (nextIndex >= focusable.length) nextIndex = 0;
+      event.preventDefault();
+      focusable[nextIndex].focus();
+    });
+
+    if (!hasSeenNotice()) openModal();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadShell);
+  else loadShell();
+}());

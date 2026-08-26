@@ -1,0 +1,282 @@
+/*
+Login
+*/
+
+/********************************* Container settings ****************************/
+
+@media only screen and (min-width: 992px) {
+	.contactus-desc{
+		padding-right:80px;
+	}
+}
+@media only screen and (min-width: 1300px) {
+	.login{
+		min-height:800px
+	}
+  	.container {
+    	width: 1170px;
+  	}
+}
+
+
+/*********************************************************************************/
+.login{
+	background-image:url(../img/mylink/mylink_bg.jpg);
+	background-size:cover;
+	padding-top:50px;
+	padding-bottom:25px;
+	min-height: -webkit-calc(100vh - 168px);
+	min-height: -moz-calc(100vh - 168px);
+	min-height: -ms-calc(100vh - 168px);
+	min-height: -o-calc(100vh - 168px);
+	min-height: calc(100vh - 168px);
+}
+
+@media only screen and (max-width: 992px) {
+	.login{
+		padding-top:20px;
+	}
+}
+.mylink{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:50px;
+	text-align:center;
+	padding:35px;
+	color:#FFF;
+	text-shadow: 1px 1px 5px #313131;
+}
+.thick{
+	font-family:AvantGarde-Dm-BT , Fallback, sans-serif;
+}
+.mylink-desc{
+	padding-left:45px;
+}
+.mylink-desc-title{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	color:#FFF;
+	padding:15px 0 10px 0;
+	font-size:34px;
+	text-shadow: 1px 1px 5px #313131;
+}
+.login-tab-container,
+.mylink-desc{
+	padding-top:30px;
+}
+.mylink-desc-list{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	color:#FFF;
+	font-size:22px;
+	text-shadow: 1px 1px 5px #313131;
+}
+@media only screen and (max-width: 480px){
+	.mylink-desc{
+		padding-left:0px;
+	}
+	.mylink{
+		font-size:30px;
+		padding:20px;
+		line-height:30px;
+	}
+	.mylink-desc-title{
+		font-size:16px;
+	}
+	.mylink-desc-list{
+		font-size:12px;
+	}
+}
+.login-container{
+	padding:0 45px 0px 45px;
+}
+@media only screen and (max-width: 480px){
+	.login-container{
+		padding:0 0 0 0;
+	}
+}
+
+.login-tab-container{
+	text-align:center;
+	display:inline-block;
+	list-style:none;
+	width:100%;
+	padding-left:0;
+	font-size:18px;
+}
+
+.login-tab>a,
+.login-tab-active>a,
+.register-tab>a,
+.register-tab-active>a{
+	text-decoration:none;
+	outline:none !important;
+	color:#FFF
+}
+
+.login-tab > a{
+	width:50%;
+	padding:8px;
+	float:left;
+	border-top-left-radius:12px;
+	background: #0046B0; /* For browsers that do not support gradients */
+    background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+    background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+    background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+    background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+	border-right:1px solid #CCC;
+}
+.register-tab > a{
+	width:50%;
+	padding:8px;
+	float:left;
+	border-top-right-radius:12px;
+	background: #0046B0; /* For browsers that do not support gradients */
+    background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+    background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+    background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+    background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}
+.login-tab-active > a{
+	width:50%;
+	padding:8px;
+	float:left;
+	background-color:#0C2563;
+	border-top-left-radius:12px;
+	border-right:1px solid #CCC;
+}
+.register-tab-active > a{
+	width:50%;
+	padding:8px;
+	float:left;
+	background-color:#0C2563;
+	border-top-right-radius:12px;
+}
+.login-tab-body{
+	background-color:#FFF;
+	padding:30px 30px 0 30px;
+	height:auto;
+	margin-top:-15px;
+	border:2px solid #0046B0;
+	border-top:0px;
+	border-bottom-left-radius:12px;
+	border-bottom-right-radius:12px;
+}
+.login-tab-body > form.login-form{
+	display:block
+}
+.login-tab-body > form.register-form{
+	display:block
+}
+.login-tab-body > form.login-form:not(.active){
+	display:none
+}
+.login-tab-body > form.register-form:not(.active){
+	display:none
+}
+
+.addon-login{
+	font-size:17px;
+	background-color:#DFEFFF;
+	border: 1px solid #06F;
+	border-radius:10px;
+	color: #0C2563;
+}
+.input-login{
+	border: 1px solid #0046B0;
+	border-left:0px;
+	text-align:center;
+	border-radius:10px;
+	color:#0C2563;
+	padding-right:50px
+}
+
+.input-register{
+	border-radius:10px;
+	border: 1px solid #0046B0;
+	text-align:center;
+	color:#0C2563;
+}
+
+/************ placeholder *******************/
+
+.input-login::-webkit-input-placeholder,
+.input-register::-webkit-input-placeholder{ /* Chrome/Opera/Safari */
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	text-align: center;
+	letter-spacing:0.5px;
+	color:#418BE7;
+}
+
+.input-login:-moz-placeholder,
+.input-register:-moz-placeholder { /* Firefox 18- */
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	text-align: center;
+	letter-spacing:0.5px;
+	color:#418BE7;
+}
+.input-login::-moz-placeholder,
+.input-register::-moz-placeholder  {  /* Firefox 19+ */
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	text-align: center; 
+	letter-spacing:0.5px;
+	color:#418BE7;
+}
+.input-login:-ms-input-placeholder,
+.input-register:-ms-input-placeholder {  /* IE 10+ */
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	text-align: center; 
+	letter-spacing:0.5px;
+	color:#418BE7;
+}
+
+/****************** has error & has feedback *******************/
+
+.has-error.has-feedback .addon-login {
+  color:#a94442;
+}
+.has-error.has-feedback .failed {
+	font-size:18px;
+}
+.has-error.has-feedback >.input-group .input-login{
+	padding-right: 12px;
+	border-radius:0 10px 10px 0;
+	color:#a94442;
+	padding-right:50px;
+}
+.has-error.has-feedback .input-register{
+	padding-right: 12px;
+}
+
+.has-error.has-feedback > .input-register,
+.has-error.has-feedback > .input-login{
+	color:#a94442;
+}
+
+.has-error.has-feedback > .input-register::-webkit-input-placeholder,
+.has-error.has-feedback > .input-group .input-login::-webkit-input-placeholder{ /* Chrome/Opera/Safari */
+	color:#a94442;
+}
+.has-error.has-feedback > .input-register:-moz-placeholder,
+.has-error.has-feedback > .input-group .input-login:-moz-placeholder{ /* Firefox 18- */
+	color:#a94442;
+}
+.has-error.has-feedback > .input-register::-moz-placeholder,
+.has-error.has-feedback > .input-group .input-login::-moz-placeholder {  /* Firefox 19+ */
+	color:#a94442;
+}
+.has-error.has-feedback > .input-register:-ms-input-placeholder,
+.has-error.has-feedback > .input-group .input-login:-ms-input-placeholder {  /* IE 10+ */
+	color:#a94442;
+}
+
+/****************** buttons *******************/
+
+.btn-login,
+.btn-register{
+	font-size:20px;
+	letter-spacing:0.5px;
+	outline:none !important;
+	text-decoration:none;
+	border:none;
+	padding-bottom:5px;
+	padding:2px 0 4px 0;
+}
+/***************** tooltip **********************/

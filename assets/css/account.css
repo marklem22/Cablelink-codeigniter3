@@ -1,0 +1,14 @@
+/*
+	Account
+*/
+.account{
+	background-image:url(../img/background%20login.jpg);
+	background-size:cover;
+	padding-top:10px;
+	padding-bottom:25px;
+	min-height: -webkit-calc(100vh - 168px);
+	min-height: -moz-calc(100vh - 168px);
+	min-height: -ms-calc(100vh - 168px);
+	min-height: -o-calc(100vh - 168px);
+	min-height: calc(100vh - 168px);
+}

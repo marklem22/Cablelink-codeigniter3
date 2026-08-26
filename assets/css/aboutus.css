@@ -1,0 +1,247 @@
+/*
+	Aboutus CSS
+*/
+.aboutus{
+	padding:60px 0 45px 0;
+	min-height: -webkit-calc(100vh - 168px);
+	min-height: -moz-calc(100vh - 168px);
+	min-height: -ms-calc(100vh - 168px);
+	min-height: -o-calc(100vh - 168px);
+	min-height: calc(100vh - 168px);
+}
+
+.aboutus-title{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:40px;
+	font-weight:bold;
+	line-height:48px;
+	background: -webkit-linear-gradient(#0046B0, #19347D);
+  	-webkit-background-clip: text;
+  	-webkit-text-fill-color: transparent;
+	
+	-moz-animation-name: leftToRight;
+    -moz-animation-iteration-count: 1;
+    -moz-animation-timing-function: ease-out;
+    -moz-animation-duration: 0.6s;
+
+    -webkit-animation-name: leftToRight;
+    -webkit-animation-iteration-count: 1;
+    -webkit-animation-timing-function: ease-out;
+    -webkit-animation-duration: 0.6s;
+
+    animation-name: leftToRight;
+    animation-iteration-count: 1;
+    animation-timing-function: ease-out;
+    animation-duration: 0.6s;
+}
+.aboutus-content{
+	font-weight:bold;
+	letter-spacing:0.8px;
+}
+
+
+@media only screen and (max-width: 768px){
+	.aboutus{
+		padding-left:15px;
+		padding-right:15px;
+	}
+	.aboutus-title{
+		text-align:center;
+		font-size:30px;
+		line-height:38px;
+	}
+	.aboutus-content{
+		text-align:justify;
+	}
+}
+
+.error_404{
+	ont-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	font-size:70px;
+	font-weight:bold;
+	line-height:78px;
+	background: -webkit-linear-gradient(#0046B0, #19347D);
+	-webkit-background-clip: text;
+  	-webkit-text-fill-color: transparent;
+}
+
+
+
+
+
+.about-us {
+  padding: 40px 15px;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* HERO */
+.about-hero {
+  background: linear-gradient(135deg, #0d6efd, #0a58ca);
+  color: #fff;
+  padding: 60px 20px;
+  border-radius: 12px;
+  margin-bottom: 40px;
+}
+
+.about-hero h1 {
+  font-size: 36px;
+  font-weight: 600;
+}
+
+.about-hero .subtitle {
+  font-size: 16px;
+  opacity: 0.95;
+}
+
+/* SECTIONS */
+.about-section {
+  margin-bottom: 40px;
+}
+
+.section-title {
+  color: #0d6efd;
+  font-weight: 600;
+  margin-bottom: 15px;
+}
+
+/* CARDS */
+.info-card,
+.value-card {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  height: 100%;
+}
+
+.info-card h3,
+.value-card h4 {
+  color: #0d6efd;
+  margin-bottom: 10px;
+}
+
+/* ANIMATION */
+.fade-in-up {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.6s ease;
+}
+
+.fade-in-up.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+
+
+body {
+  /* Soft blue fading from bottom to top */
+  /* background: linear-gradient(
+    to top,
+    rgba(13, 110, 253, 0.12) 0%,  
+    rgba(13, 110, 253, 0.03) 50%, 
+    rgba(255, 255, 255, 1) 100%   
+  );
+  min-height: 100vh; */
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: url('../img/promo/81310.jpg'); /* no-repeat center center*/
+  background-size: cover;
+}
+
+/* body::before {
+  background: linear-gradient(
+    to top,
+    rgba(13, 110, 253, 0.12) 0%,  
+    rgba(13, 110, 253, 0.03) 50%, 
+    rgba(255, 255, 255, 1) 100%   
+  );
+  min-height: 100vh;
+} */
+
+
+
+/*offices section*/
+.offices-card {
+  background-color: #fff;
+  border-radius: 12px;
+  padding: 25px 30px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.offices-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.offices-text h2 {
+  color: #004a99;
+  margin-bottom: 5px;
+}
+
+.offices-text p {
+  color: #555;
+  color: white;
+  margin-bottom: 0;
+}
+
+.offices-cta {
+  margin-top: 10px;
+}
+
+@media (max-width: 767px) {
+  .offices-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .offices-cta {
+    margin-top: 15px;
+  }
+}
+
+.bgimg{
+	 background-image: url('../img/offices/offices.jpg'); 
+	   /* background-size: cover;  
+  background-position: center;  
+  background-repeat: no-repeat;  */
+}
+
+.head-office {
+  color: #fff !important;  
+}
+
+.head-office-hr {
+  border: 1px solid #fff; 
+}
+
+.head-office-icon {
+  color: #fff; 
+  margin-right: 5px; 
+}
+
+.button-rounded{
+	border-radius: 100px;
+	background-color: #0648c0;
+	border: 2px solid  #001aff;
+
+	  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.button-rounded:hover {
+  background-color: #0a5ae0;  /* slightly lighter blue on hover */
+  border-color: #0033ff;      /* slightly brighter border */
+}
+
+.head-office-icon{
+	color: white !important;
+}
+
+
+.card-mission-vission{
+  padding: 15px !important;
+}

@@ -1,0 +1,272 @@
+@charset "utf-8";
+@import "template.css";
+@import "navbar.css";
+@import "footer.css";
+html,
+body {
+	font-family:AvantGarde-Bk-BT , Fallback, sans-serif;
+	margin:0;
+	padding:0;
+	letter-spacing:0.5px;
+	
+}
+
+@font-face{
+	font-family:SF-md-v2;
+    src: url(../fonts/SF%20Grandezza%20Medium%20V2.eot);
+    src: url(../fonts/SF%20Grandezza%20Medium%20V2.eot?#iefix) format("embedded-opentype"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.woff2) format("woff2"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.woff) format("woff"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.ttf) format("truetype"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.svg) format("svg");
+}
+
+@font-face {
+	font-family: AvantGarde-Bk-BT;
+    src: url('../fonts/Avant%20Garde%20Book%20BT.eot');
+    src: url('../fonts/Avant%20Garde%20Book%20BT.eot?#iefix') format('embedded-opentype'),
+    url('../fonts/Avant%20Garde%20Book%20BT.woff2') format('woff2'),
+    url('../fonts/Avant%20Garde%20Book%20BT.woff') format('woff'),
+    url('../fonts/Avant%20Garde%20Book%20BT.ttf') format('truetype'),
+    url('../fonts/Avant%20Garde%20Book%20BT.svg') format('svg');
+}
+
+@font-face {
+	font-family: AvantGarde-Dm-BT;
+    src: url(../fonts/Avant%20Garde%20Demi%20BT.eot);
+    src: url(../fonts/Avant%20Garde%20Demi%20BT.eot?#iefix) format("embedded-opentype"),
+    url(../fonts/Avant%20Garde%20Demi%20BT.woff2) format("woff2"),
+    url(../fonts/Avant%20Garde%20Demi%20BT.woff) format("woff"),
+    url(../fonts/Avant%20Garde%20Demi%20BT.ttf) format("truetype"),
+    url(../fonts/Avant%20Garde%20Demi%20BT.svg) format("svg");
+}
+
+@font-face {
+	font-family: AvantGarde-Md-BT;
+    src: url(../fonts/Avant%20Garde%20Medium%20BT.eot);
+    src: url(../fonts/Avant%20Garde%20Medium%20BT.eot?#iefix) format("embedded-opentype"),
+    url(../fonts/Avant%20Garde%20Medium%20BT.woff2) format("woff2"),
+    url(../fonts/Avant%20Garde%20Medium%20BT.woff) format("woff"),
+    url(../fonts/Avant%20Garde%20Medium%20BT.ttf) format("truetype"),
+    url(../fonts/Avant%20Garde%20Medium%20BT.svg) format("svg");
+}
+@font-face {
+	font-family: FontAwesome-local;
+    src: url(../fonts-awesome/font/fontawesome-webfont.oft);
+    src: url(../fonts-awesome/font/fontawesome-webfont.oft?#iefix) format("embedded-opentype"),
+    url(../fonts-awesome/font/fontawesome-webfont.woff) format("woff"),
+    url(../fonts-awesome/font/fontawesome-webfont.ttf) format("truetype"),
+    url(../fonts-awesome/font/fontawesome-webfont.svg) format("svg");
+}
+@font-face{
+	font-family:SF-md-v2;
+    src: url(../fonts/SF%20Grandezza%20Medium%20V2.eot);
+    src: url(../fonts/SF%20Grandezza%20Medium%20V2.eot?#iefix) format("embedded-opentype"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.woff2) format("woff2"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.woff) format("woff"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.ttf) format("truetype"),
+    url(../fonts/SF%20Grandezza%20Medium%20V2.svg) format("svg");
+}
+@font-face{
+	font-family:SpaceComics;
+    src: url(../fonts/Space_Comics.eot);
+    src: url(../fonts/Space_Comics.eot?#iefix) format("embedded-opentype"),
+    url(../fonts/Space_Comics.woff) format("woff"),
+    url(../fonts/Space_Comics.ttf) format("truetype"),
+    url(../fonts/Space_Comics.svg) format("svg");
+}
+@font-face{
+	font-family:BebasNeue;
+    src: url('../fonts/BebasNeue.otf');
+}
+.loading-container{
+	padding:50px 0;
+	text-align:center
+}
+.icon-spinner.icon-spin{
+	color:#CCC;
+	font-size:50px;
+}
+.unselect {
+	 pointer-events: none;
+	    -moz-user-select: none;
+   -webkit-user-select: none;
+   -ms-user-select: none;
+   user-select: none;
+   -webkit-user-drag: none;
+   user-drag: none;
+   -webkit-touch-callout: none;
+}
+
+.text-cablelink{
+	color:#034DB6;
+}
+.text-iblaze{
+	color:#FF6A00;
+}
+/******************* btn-orange ********************/
+.alert{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	padding:5px;
+	line-height:16px;
+}
+/******************* popover ********************/
+
+/******************* btn-orange ********************/
+
+.btn-orange {
+  color: #ffffff;
+  background: #FF6A00; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#FF6A00, #E04700); /* For Microsoft */
+  background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+  background: -ms-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+  background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+  border-radius:8px;
+  padding:0 15px 0 15px;
+  
+}
+.btn-orange:focus,
+.btn-orange.focus {
+  color: #ffffff;
+  background: #FF6A00; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+
+  background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+}
+.btn-orange:hover {
+  color: #ffffff;
+  background: #FF6A00; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#FF6A00, #E04700); /* For Microsoft */
+  background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+}
+.btn-orange:active,
+.btn-orange.active,
+.open > .dropdown-toggle.btn-orange {
+  color: #ffffff;
+  background: #FF6A00; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#FF6A00, #E04700); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#FF6A00, #E04700); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#FF6A00, #E04700); /* For Microsoft */
+  background: -o-linear-gradient(#FF6A00, #E04700); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#FF6A00, #E04700); /* Standard syntax */
+}
+
+/******************* btn-blue ********************/
+
+.btn-blue {
+  color: #ffffff;
+  background: #0046B0; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+  background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+  padding:0 15px 0 15px;
+  
+}
+.btn-blue:focus,
+.btn-blue.focus {
+  color: #ffffff;
+  background: #0046B0; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+  background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+  border-color: #19347D;
+}
+.btn-blue:hover {
+  color: #ffffff;
+  background: #0046B0; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+  background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}
+.btn-blue:active,
+.btn-blue.active,
+.open > .dropdown-toggle.btn-blue {
+  color: #ffffff;
+  background: #0046B0; /* For browsers that do not support gradients */
+  background: -webkit-linear-gradient(#0046B0, #19347D); /* For Safari 5.1 to 6.0 */
+  background: -moz-linear-gradient(#0046B0, #19347D); /* For Firefox 3.6 to 15 */
+  background: -ms-linear-gradient(#0046B0, #19347D); /* For Microsoft */
+  background: -o-linear-gradient(#0046B0, #19347D); /* For Opera 11.1 to 12.0 */
+  background: linear-gradient(#0046B0, #19347D); /* Standard syntax */
+}
+/* scale out elem */
+@-moz-keyframes scaleOutElem {
+    from { -moz-transform:scale(0.5);}
+    to	 {-moz-transform:scale(1);}
+}
+@-webkit-keyframes scaleOutElem {/* Chrome, Safari, Opera */
+   	from {-webkit-transform:scale(0.5);}
+    to	 {-webkit-transform:scale(1)}
+}
+@keyframes scaleOutElem {/* Standard syntax */
+    from {transform: scale(0.5);}
+    to	 {transform: scale(1);}
+}
+/* scale in elem */
+@-moz-keyframes scaleInElem {
+    from { -moz-transform:scale(1.5);}
+    to	 {-moz-transform:scale(1);}
+}
+@-webkit-keyframes scaleInElem {/* Chrome, Safari, Opera */
+   	from {-webkit-transform:scale(1.5);}
+    to	 {-webkit-transform:scale(1)}
+}
+@keyframes scaleInElem {/* Standard syntax */
+    from {transform: scale(1.5);}
+    to	 {transform: scale(1);}
+}
+
+/* drop elem */
+@-moz-keyframes drop {
+    from {margin-top:-50px);}
+    to	 {margin-top:0px}
+}
+@-webkit-keyframes drop {/* Chrome, Safari, Opera */
+    from {margin-top:-50px}
+    to 	 {margin-top:0px;}
+}
+
+@keyframes drop {/* Standard syntax */
+    from {margin-top:-50px}
+    to 	 {margin-top:0px}
+}
+/* rise elem */
+@-moz-keyframes rise {
+    from {margin-top:50px);}
+    to	 {margin-top:0px}
+}
+@-webkit-keyframes rise {/* Chrome, Safari, Opera */
+    from {margin-top:50px}
+    to 	 {margin-top:0px;}
+}
+
+@keyframes rise {/* Standard syntax */
+    from {margin-top:50px}
+    to 	 {margin-top:0px}
+}
+/* leftToRight elem */
+@-moz-keyframes leftToRight {
+    from {margin-left:-100px);}
+    to	 {margin-left:0px}
+}
+@-webkit-keyframes leftToRight {/* Chrome, Safari, Opera */
+    from {margin-left:-100px}
+    to 	 {margin-left:0px;}
+}
+
+@keyframes leftToRight {/* Standard syntax */
+    from {margin-left:-100px}
+    to 	 {margin-left:0px}
+}

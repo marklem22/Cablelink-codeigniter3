@@ -1,0 +1,305 @@
+/*
+	Troubleshoot
+*/
+/* .troubleshoot{
+	padding:45px 50px;
+	min-height: -webkit-calc(100vh - 184px);
+	min-height: -moz-calc(100vh - 184px);
+	min-height: -ms-calc(100vh - 184px);
+	min-height: -o-calc(100vh - 184px);
+	min-height: calc(100vh - 184px);
+}
+.title{
+	font-family:AvantGarde-Md-BT , Fallback, sans-serif;
+	padding:25px 50px 10px 0;
+	font-size:32px;
+	font-weight:bold;
+	line-height:50px;
+	background: -webkit-linear-gradient(#0046B0, #19347D);
+  	-webkit-background-clip: text;
+  	-webkit-text-fill-color: transparent;
+}
+.download{
+	padding:25px 0 10px 0;
+	line-height:50px;
+	text-align:right
+}
+@media only screen and (max-width:749px){
+	.title{
+		font-size:30px;
+		line-height:35px;
+	}
+	
+}
+@media only screen and (max-width:991px){
+	.troubleshoot{
+		padding:45px 0px;
+	}
+	.download{
+		padding:5px 0 0 0;
+		line-height:20px;
+		text-align:left
+	}
+}
+.icon-download-alt{
+	background-color:#06F;
+	padding:5px 10px;
+	border-top-left-radius:5px;
+	border-bottom-left-radius:5px;
+	margin-left:-1px;
+	background: #0046B0; For browsers that do not support gradients
+	background: -webkit-linear-gradient(#0046B0, #19347D); For Safari 5.1 to 6.0
+	background: -moz-linear-gradient(#0046B0, #19347D); For Firefox 3.6 to 15
+	background: -ms-linear-gradient(#0046B0, #19347D); For Microsoft
+	background: -o-linear-gradient(#0046B0, #19347D); For Opera 11.1 to 12.0
+	background: linear-gradient(#0046B0, #19347D); Standard syntax
+}
+.btn-orange{
+	border-radius:5px;
+}
+.cabletv,
+.internet{
+	padding:10px 0;
+}
+.btn-orange{
+	padding-left:0px; padding-right:5px; font-size:22px; font-weight:bold
+} */
+
+
+/* Ensure the body is properly positioned for the pseudo-element */
+body {
+	position: relative;
+	z-index: 0;
+}
+
+/* Apply the background image via the body pseudo-element */
+body::before {
+	content: '';
+	background-image: url('../img/SurveyIMG/bgSurvey.png');
+	background-repeat: repeat;
+	background-size: auto 500px; /* Width auto, height 500px */
+	opacity: 0.2.5;
+	position: fixed; /* Fixed so it stays in place during scroll */
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: -1; /* Place it behind all other content */
+}
+
+ /* Container for the header */
+ .survey-header {
+  position: relative;      /* Enables absolute positioning for children */
+  text-align: center;
+  margin-bottom: 30px;
+  padding: 20px 0;
+}
+/* Title header (h1) - styled like Eurostile or Microgramma */
+.survey-header h1 {
+  font-family: 'Eurostile', 'Microgramma', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: #003399;           /* Blue color similar to your logo */
+  font-size: 48px;          /* Adjust size as needed */
+  position: absolute;       /* Will be centered in the .survey-header */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;               /* H1 will be behind the image */
+  margin: 0;
+  opacity: 0.5;             /* Optional: slight transparency for a watermark effect */
+}
+/* Logo image styling */
+.survey-header img {
+  position: relative;
+  z-index: 1;               /* Image appears on top of h1 */
+  margin: 0 auto;
+  display: block;
+  max-height: 150px;
+}
+
+
+/* Modern, elegant container for each survey question */
+.form-container {
+	background-color: #e6f0ff; /* A light, modern sky blue */
+	border: 1px solid #bdd7f3; /* A subtle, complementary border */
+	border-radius: 8px; /* Soft rounded corners */
+	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); /* A light shadow for depth */
+	padding: 20px;
+	margin-bottom: 20px;
+}
+
+.genre-label {
+	font-weight: bold;
+	margin-bottom: 15px;
+	display: block;
+}
+
+.custom-input, .custom-select {
+	width: 100%;
+	padding: 10px;
+	margin-bottom: 15px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+}
+
+.genre-label-choices {
+	display: block;
+	margin-bottom: 10px;
+	cursor: pointer;  /* Ensures a pointer cursor on hover */
+	font-size: 16px;
+}
+
+.glyphicon-record {
+	font-size: 14px; /* Adjust size if required */
+	color: #6181ff;  /* Set to your blue color */
+	margin-right: 5px;
+}
+
+
+/* Checkbox Alignment Fix */
+.checkbox-container {
+	margin-bottom: 10px; /* Spacing between each checkbox row */
+	display: flex; /* Use flexbox for proper alignment */
+	align-items: center; /* Center the checkbox vertically with its label */
+}
+
+.checkbox-container input[type="checkbox"] {
+	margin-right: 10px; /* Space between checkbox and label */
+}
+
+.checkbox-container label {
+	margin: 0; /* Reset default margin */
+}
+
+
+/* Radio Button*/ 
+.radio-container {
+	margin-bottom: 10px; /* Spacing between each checkbox row */
+	display: flex; /* Use flexbox for proper alignment */
+	align-items: center; /* Center the checkbox vertically with its label */
+}
+
+.radio-container input[type="radio"] {
+	margin-right: 10px; /* Space between checkbox and label */
+}
+
+.radio-container label {
+	margin: 0; /* Reset default margin */
+}
+
+
+
+.survey-header {
+	text-align: center;
+	margin-bottom: 30px;
+}
+
+.btn-container {
+	text-align: center;
+	margin-top: 20px;
+}
+
+.has-error.has-feedback{
+	/*color:#a94442;
+	box-sizing: border-box;*/
+    background-color: #ffcccc !important;
+}
+
+.modal-header{
+	background-image: url('../img/SurveyIMG/newLogoSurvey.png');
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+
+.modal-body{
+	background-image: url('../img/SurveyIMG/bgSurvey.png');
+	background-size: contain;
+	background-repeat: repeat;
+	background-position: center;
+}
+
+
+.channel-pic {	
+	/* width: auto;
+	height: 180px;
+	object-fit: cover;
+	border-radius: 8px;
+	display: block;
+	margin-left: 50px; */
+
+
+	display: block;
+  	margin: 8px 0 0 28px;
+  	max-height: 180px;
+  	width: auto;
+  	object-fit: contain;
+  	background-color: #e3f5ff;
+  	padding: 6px;
+  	border: 1px solid #8abefc;
+  	border-radius: 4px;
+  	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  	transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+	height: auto;    
+	max-width: 90%; 
+  }
+
+.channel-pic:hover{
+	transform: translateY(-5px); /* lift up slightly */
+	box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); /* shadow below */
+}
+
+.tableheader{
+	text-align: center;
+	font-weight: bold;
+	font-size: 15px;
+	height:30px;
+	vertical-align: center;
+}
+
+
+.scale-check{
+	text-align: center;
+	vertical-align: middle;
+	height:40px;
+}
+
+
+
+/* Style the radio button to look like a checkbox */
+input[type="radio"].custom-radio {
+	-webkit-appearance: none;  /* Remove default styling for Webkit browsers */
+	-moz-appearance: none;     /* Remove default styling for Firefox */
+	appearance: none;          /* Remove default styling for other browsers */
+	width: 14px;               /* Set width of the checkbox */
+	height: 14px;              /* Set height of the checkbox */
+	border: 1px solid black;    /* Border color */
+	border-radius: 2px;        /* Make it square-shaped */
+	background-color: white;   /* Background color */
+	position: relative;
+	cursor: pointer;
+	transition: all 0.2s ease;
+}
+  
+/* When the radio button is checked */
+input[type="radio"].custom-radio:checked {
+	background-color: #0060df;  /* Green background when selected */
+	border-color: #0060df;      /* Green border when selected */
+}
+  
+/* Add a checkmark when the radio button is selected */
+input[type="radio"].custom-radio:checked::after {
+	content: '';
+	position: absolute;
+	left: 3px;
+	top: 1px;
+	width: 6px;
+	height: 10px;
+	border: solid white;
+	border-width: 0 3px 3px 0;
+	transform: rotate(45deg);
+}
+
+.al-table{	
+	margin-left:30px;
+}

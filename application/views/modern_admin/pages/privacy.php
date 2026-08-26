@@ -1,0 +1,5 @@
+<?php $editing=isset($editing)?$editing:null; ?>
+<section class="ma-panel ma-form-panel"><div class="ma-panel-head"><div><p class="ma-kicker">Database: cms_pages / privacy_notice</p><h2>Privacy Notice content</h2></div><a class="ma-btn ma-btn-ghost" target="_blank" rel="noopener" href="<?php echo site_url('privacy'); ?>">Preview</a></div>
+<p class="ma-note ma-note-top">This editor controls the Privacy Notice body used by the modern public page. HTML is accepted so existing legal formatting can be preserved.</p>
+<?php echo form_open('admin/privacy/save',array('class'=>'ma-form')); ?><label>Page title<input type="text" required maxlength="255" name="title" value="<?php echo html_escape($editing?$editing->title:'Cablelink Privacy Notice'); ?>"></label><label>Content<textarea name="content" rows="28"><?php echo html_escape($editing?$editing->content:''); ?></textarea></label><label class="ma-check"><input type="checkbox" name="display" value="1" <?php echo !$editing||(int)$editing->display===1?'checked':''; ?>>Published</label><button class="ma-btn ma-btn-primary" type="submit">Save Privacy Notice</button><?php echo form_close(); ?>
+</section>
