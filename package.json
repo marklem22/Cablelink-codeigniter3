@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "build:admin": "tailwindcss -i ./assets/modern/admin/tailwind.input.css -o ./assets/modern/admin/admin.css --minify",
+    "watch:admin": "tailwindcss -i ./assets/modern/admin/tailwind.input.css -o ./assets/modern/admin/admin.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

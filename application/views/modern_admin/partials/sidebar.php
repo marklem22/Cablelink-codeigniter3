@@ -1,31 +1,49 @@
-<?php $path = trim($this->uri->uri_string(), '/'); ?>
-<aside class="ma-sidebar">
-<a class="ma-brand" href="<?php echo site_url('admin'); ?>"><span class="ma-brand-mark">CL</span><span><strong>Cablelink</strong><small>Website Admin</small></span></a>
-<nav class="ma-nav">
-<p class="ma-nav-label">Overview</p>
-<a class="<?php echo $path === 'admin' ? 'active' : ''; ?>" href="<?php echo site_url('admin'); ?>"><span class="ma-nav-icon">D</span>Dashboard</a>
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
 
-<p class="ma-nav-label">Homepage</p>
-<a class="<?php echo strpos($path, 'admin/carousel') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/carousel'); ?>"><span class="ma-nav-icon">C</span>Carousel</a>
-<a class="<?php echo strpos($path, 'admin/promos') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/promos'); ?>"><span class="ma-nav-icon">P</span>Promotions</a>
-<a class="<?php echo strpos($path, 'admin/tvc') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/tvc'); ?>"><span class="ma-nav-icon">V</span>TVC Library</a>
-
-<p class="ma-nav-label">Website Content</p>
-<a class="<?php echo strpos($path, 'admin/advisories') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/advisories'); ?>"><span class="ma-nav-icon">A</span>Advisories</a>
-<a class="<?php echo strpos($path, 'admin/faq') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/faq'); ?>"><span class="ma-nav-icon">?</span>FAQ</a>
-<a class="<?php echo strpos($path, 'admin/offices') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/offices'); ?>"><span class="ma-nav-icon">O</span>Offices</a>
-<a class="<?php echo strpos($path, 'admin/careers') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/careers'); ?>"><span class="ma-nav-icon">J</span>Careers</a>
-<a class="<?php echo strpos($path, 'admin/troubleshooting') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/troubleshooting'); ?>"><span class="ma-nav-icon">T</span>Troubleshooting</a>
-<a class="<?php echo strpos($path, 'admin/payment-partners') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/payment-partners'); ?>"><span class="ma-nav-icon">P</span>Payment Partners</a>
-<a class="<?php echo strpos($path, 'admin/service-areas') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/service-areas'); ?>"><span class="ma-nav-icon">S</span>Service Areas</a>
-<a class="<?php echo strpos($path, 'admin/privacy') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/privacy'); ?>"><span class="ma-nav-icon">N</span>Privacy Notice</a>
-
-<p class="ma-nav-label">Catalog</p>
-<a class="<?php echo strpos($path, 'admin/channels') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/channels'); ?>"><span class="ma-nav-icon">#</span>Channel Lineup</a>
-<a class="<?php echo strpos($path, 'admin/catalog') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/catalog'); ?>"><span class="ma-nav-icon">$</span>Plans &amp; Cable TV</a>
-
-<p class="ma-nav-label">Customer Data</p>
-<a class="<?php echo strpos($path, 'admin/applications') === 0 ? 'active' : ''; ?>" href="<?php echo site_url('admin/applications'); ?>"><span class="ma-nav-icon">R</span>Applications</a>
-</nav>
-<div class="ma-sidebar-note"><strong>Single admin UI</strong><br>These pages edit the same existing Cablelink tables used by the public modern website. The old admin editors are no longer linked from this dashboard.</div>
+$path = trim($this->uri->uri_string(), '/');
+$sections = array(
+    'Overview' => array(array('Dashboard', 'admin', 'dashboard')),
+    'Homepage' => array(
+        array('Carousel', 'admin/carousel', 'carousel'),
+        array('Promotions', 'admin/promos', 'tag'),
+        array('TVC Library', 'admin/tvc', 'video'),
+    ),
+    'Website Content' => array(
+        array('Advisories', 'admin/advisories', 'megaphone'),
+        array('FAQ', 'admin/faq', 'question'),
+        array('Offices', 'admin/offices', 'building'),
+        array('Careers', 'admin/careers', 'briefcase'),
+        array('Troubleshooting', 'admin/troubleshooting', 'tools'),
+        array('Payment Partners', 'admin/payment-partners', 'credit-card'),
+        array('Service Areas', 'admin/service-areas', 'map-pin'),
+        array('Privacy Notice', 'admin/privacy', 'document'),
+    ),
+    'Catalog' => array(
+        array('Channel Lineup', 'admin/channels', 'list'),
+        array('Plans & Cable TV', 'admin/catalog', 'cube'),
+    ),
+    'Customer Data' => array(array('Applications', 'admin/applications', 'document')),
+);
+?>
+<aside class="ma-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+  <div class="ma-brand-row">
+    <a class="ma-brand" href="<?php echo site_url('admin'); ?>">
+      <span class="ma-brand-mark">CL</span>
+      <span><strong>Cablelink</strong><small>Website Admin</small></span>
+    </a>
+    <button class="ma-sidebar-toggle" type="button" data-admin-sidebar-toggle="desktop" aria-controls="admin-sidebar" aria-expanded="true"><span class="sr-only">Collapse navigation</span><?php echo ma_icon('menu'); ?></button>
+  </div>
+  <nav class="ma-nav">
+    <?php foreach ($sections as $label => $items): ?>
+      <p class="ma-nav-label"><?php echo html_escape($label); ?></p>
+      <?php foreach ($items as $item): ?>
+        <?php $active = $item[1] === 'admin' ? $path === 'admin' : strpos($path, $item[1]) === 0; ?>
+        <a class="<?php echo $active ? 'active' : ''; ?>" href="<?php echo site_url($item[1]); ?>"<?php echo $active ? ' aria-current="page"' : ''; ?> title="<?php echo html_escape($item[0]); ?>">
+          <span class="ma-nav-icon"><?php echo ma_icon($item[2]); ?></span><span class="ma-nav-text"><?php echo html_escape($item[0]); ?></span>
+        </a>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
+  </nav>
+  <div class="ma-sidebar-note"><strong>Single admin UI</strong><br>These pages edit the same existing Cablelink tables used by the public modern website.</div>
 </aside>

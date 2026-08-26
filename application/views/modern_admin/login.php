@@ -5,9 +5,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?php echo html_escape($page_title); ?> — Cablelink</title>
-<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin.css?v=20260824-admin-v2'); ?>">
+<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin.css?v=20260826-tailwind-admin'); ?>">
 </head>
 <body class="ma-login-body">
+<?php $this->load->view('modern_admin/partials/icons'); ?>
 <div class="ma-login-shell">
 <section class="ma-login-brand-panel">
   <a class="ma-login-brand" href="<?php echo site_url(); ?>"><span class="ma-brand-mark">CL</span><span><strong>Cablelink</strong><small>Website Administration</small></span></a>
