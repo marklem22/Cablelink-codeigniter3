@@ -728,7 +728,7 @@ body.is-agreement-modal-open { overflow: hidden; }
 .global-header__actions .global-search-button svg { width: 1.5rem; height: 1.5rem; }
 
 /* Shared email options: avoids depending on a visitor's installed mail application. */
-.site-email-options-dialog { width: min(calc(100% - 1rem), 35rem); max-height: calc(100svh - 2rem); padding: 0; overflow-y: auto; border: 0; border-radius: var(--radius-lg); color: var(--dark); background: var(--white); box-shadow: var(--shadow-lg); }
+.site-email-options-dialog { width: min(calc(100% - 1rem), 35rem); max-height: calc(100svh - 2rem); padding: 0; overflow-y: auto; border: 0; border-radius: var(--radius-lg); color: var(--dark); background: var(--white); box-shadow: var(--shadow-lg);justify-self: center; align-self: center; }
 .site-email-options-dialog::backdrop { background: rgba(13, 27, 62, .76); backdrop-filter: blur(4px); }
 .site-email-options-dialog__content { display: grid; gap: var(--stack-sm); padding: clamp(1.5rem, 4vw, 2.25rem); }
 .site-email-options-dialog__content > * { margin: 0; }

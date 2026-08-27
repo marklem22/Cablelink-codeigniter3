@@ -832,6 +832,7 @@
       position: relative;
       width: 100%;
       height: calc(min(64vw, 520px));
+      min-height: 20rem;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -865,10 +866,10 @@
 
     .fan-card img {
       width: 100%;
+      height: auto;
       display: block;
       object-fit: contain;
       pointer-events: none;
-      aspect-ratio: var(--fan-image-ratio, 1 / 1);
     }
 
     @media(max-width:768px) {

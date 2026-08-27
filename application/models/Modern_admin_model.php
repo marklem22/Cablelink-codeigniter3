@@ -160,6 +160,52 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('career_id', (int) $career_id)->order_by('ID', 'ASC')->get('jobdescription')->result();
     }
 
+
+    /**
+     * Save a vacancy and its job-description children as one transaction.
+     * Existing public/frontend queries continue to use the original careers and
+     * jobdescription tables; only the admin editing workflow is consolidated.
+     */
+    public function career_save_full($id, array $data, array $descriptions)
+    {
+        $this->db->trans_begin();
+        $career_id = (int) $id;
+
+        if ($career_id) {
+            $ok = $this->db->where('ID', $career_id)->update('careers', $data);
+        } else {
+            $ok = $this->db->insert('careers', $data);
+            $career_id = $ok ? (int) $this->db->insert_id() : 0;
+        }
+
+        if (!$ok || !$career_id) {
+            $this->db->trans_rollback();
+            return 0;
+        }
+
+        if (!$this->db->where('career_id', $career_id)->delete('jobdescription')) {
+            $this->db->trans_rollback();
+            return 0;
+        }
+
+        foreach ($descriptions as $detail) {
+            $detail = trim((string) $detail);
+            if ($detail === '') continue;
+            if (!$this->db->insert('jobdescription', array('career_id' => $career_id, 'detail' => $detail))) {
+                $this->db->trans_rollback();
+                return 0;
+            }
+        }
+
+        if ($this->db->trans_status() === FALSE) {
+            $this->db->trans_rollback();
+            return 0;
+        }
+
+        $this->db->trans_commit();
+        return $career_id;
+    }
+
     public function career_description_save(array $data)
     {
         return $this->db->insert('jobdescription', $data);
@@ -295,14 +341,14 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('ID', (int) $id)->where('advisory_id', (int) $advisory_id)->delete('advisory_text');
     }
 
-    public function channel_categories_all()
+    public function channel_categories_all($search = '', $product_type = null)
     {
-        $sql = "SELECT c.*, (SELECT COUNT(*) FROM channels ch WHERE ch.category = c.ID) AS channel_count
-                FROM channelcategory c
-                ORDER BY c.Product_type ASC, c.Column_no ASC, c.ID ASC";
-        return $this->db->query($sql)->result();
+        $this->db->select('c.*, (SELECT COUNT(*) FROM channels ch WHERE ch.category = c.ID) AS channel_count', FALSE);
+        $this->db->from('channelcategory c');
+        if (trim((string) $search) !== '') $this->db->like('c.name', trim((string) $search));
+        if ($product_type !== null) $this->db->where('c.Product_type', (int) $product_type);
+        return $this->db->order_by('c.Product_type', 'ASC')->order_by('c.Column_no', 'ASC')->order_by('c.ID', 'ASC')->get()->result();
     }
-
     public function channel_category_find($id)
     {
         return $this->db->where('ID', (int) $id)->get('channelcategory')->row();
@@ -333,6 +379,24 @@ class Modern_admin_model extends CI_Model
         return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->get()->result();
     }
 
+    public function channels_count($category_id = null, $search = '', $channel_type = '')
+    {
+        if ($category_id !== null) $this->db->where('category', (int) $category_id);
+        if (trim((string) $search) !== '') $this->db->like('name', trim((string) $search));
+        if ($channel_type !== '') $this->db->where('channel_type', $channel_type);
+        return $this->db->count_all_results('channels');
+    }
+
+    public function channels_paginated($limit, $offset = 0, $category_id = null, $search = '', $channel_type = '')
+    {
+        $this->db->select('channels.*, channelcategory.name AS category_name, channelcategory.Product_type, channelcategory.Column_no');
+        $this->db->from('channels');
+        $this->db->join('channelcategory', 'channelcategory.ID = channels.category', 'left');
+        if ($category_id !== null) $this->db->where('channels.category', (int) $category_id);
+        if (trim((string) $search) !== '') $this->db->like('channels.name', trim((string) $search));
+        if ($channel_type !== '') $this->db->where('channels.channel_type', $channel_type);
+        return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->limit((int) $limit, max(0, (int) $offset))->get()->result();
+    }
     public function channel_find($id)
     {
         return $this->db->where('ID', (int) $id)->get('channels')->row();
@@ -418,6 +482,11 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('area_id', (int) $area_id)->order_by('name', 'ASC')->get('newratesareas')->result();
     }
 
+    public function service_subarea_find($id, $area_id)
+    {
+        return $this->db->where('ID', (int) $id)->where('area_id', (int) $area_id)->get('newratesareas')->row();
+    }
+
     public function service_subarea_save($id, array $data)
     {
         if ($id) return $this->db->where('ID', (int) $id)->update('newratesareas', $data);
@@ -429,6 +498,244 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('ID', (int) $id)->where('area_id', (int) $area_id)->delete('newratesareas');
     }
 
+    public function carousel_count($search = '', $status = '')
+    {
+        $this->apply_search($search, array('name', 'title'));
+        $this->apply_display_filter($status);
+        return $this->db->count_all_results('carousel');
+    }
+
+    public function carousel_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->apply_search($search, array('name', 'title'));
+        $this->apply_display_filter($status);
+        return $this->db->order_by('display_order', 'ASC')->order_by('ID', 'DESC')->limit((int) $limit, (int) $offset)->get('carousel')->result();
+    }
+
+    public function promo_count($search = '', $status = '')
+    {
+        $this->apply_search($search, array('name', 'title', 'detail'));
+        $this->apply_promo_status($status);
+        return $this->db->count_all_results('promo');
+    }
+
+    public function promo_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->apply_search($search, array('name', 'title', 'detail'));
+        $this->apply_promo_status($status);
+        return $this->db->order_by('expired', 'ASC')->order_by('display', 'DESC')->order_by('date_updated', 'DESC')->limit((int) $limit, (int) $offset)->get('promo')->result();
+    }
+
+    public function tvc_count($search = '', $status = '')
+    {
+        $this->apply_search($search, array('Path'));
+        $this->apply_display_filter($status);
+        return $this->db->count_all_results('tvc');
+    }
+
+    public function tvc_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->apply_search($search, array('Path'));
+        $this->apply_display_filter($status);
+        return $this->db->order_by('display', 'DESC')->order_by('Date', 'DESC')->order_by('ID', 'DESC')->limit((int) $limit, (int) $offset)->get('tvc')->result();
+    }
+
+    public function offices_count($search = '')
+    {
+        $this->apply_search($search, array('name', 'code', 'address', 'Phone'));
+        return $this->db->count_all_results('offices');
+    }
+
+    public function offices_paginated($limit, $offset, $search = '')
+    {
+        $this->apply_search($search, array('name', 'code', 'address', 'Phone'));
+        return $this->db->order_by('ID', 'ASC')->limit((int) $limit, (int) $offset)->get('offices')->result();
+    }
+
+    public function careers_count($search = '', $status = '')
+    {
+        $this->apply_search($search, array('job_title', 'location', 'department'));
+        if ($status === 'featured') $this->db->where('featured', 1);
+        if ($status === 'hidden') $this->db->where('featured', 0);
+        return $this->db->count_all_results('careers');
+    }
+
+    public function careers_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->apply_search($search, array('job_title', 'location', 'department'));
+        if ($status === 'featured') $this->db->where('featured', 1);
+        if ($status === 'hidden') $this->db->where('featured', 0);
+        return $this->db->order_by('featured', 'DESC')->order_by('job_title', 'ASC')->limit((int) $limit, (int) $offset)->get('careers')->result();
+    }
+
+    public function troubleshooting_count($search = '', $status = '')
+    {
+        $this->apply_search($search, array('Category', 'PDF', 'Youtube'));
+        $this->apply_display_filter($status);
+        return $this->db->count_all_results('troubleshoot');
+    }
+
+    public function troubleshooting_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->apply_search($search, array('Category', 'PDF', 'Youtube'));
+        $this->apply_display_filter($status);
+        return $this->db->order_by('Category', 'ASC')->order_by('ID', 'ASC')->limit((int) $limit, (int) $offset)->get('troubleshoot')->result();
+    }
+
+    public function applications_count($search = '', $status = '')
+    {
+        $fields = array('first_name', 'last_name', 'mobilenumber', 'email_address', 'city', 'province', 'package');
+        if ($this->db->field_exists('application_ref_no', 'application_2')) $fields[] = 'application_ref_no';
+        $this->apply_search($search, $fields);
+        if ($status !== '') $this->db->where('status', $status);
+        return $this->db->count_all_results('application_2');
+    }
+
+    public function applications_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $fields = array('first_name', 'last_name', 'mobilenumber', 'email_address', 'city', 'province', 'package');
+        if ($this->db->field_exists('application_ref_no', 'application_2')) $fields[] = 'application_ref_no';
+        $this->apply_search($search, $fields);
+        if ($status !== '') $this->db->where('status', $status);
+        return $this->db->order_by('ID', 'DESC')->limit((int) $limit, (int) $offset)->get('application_2')->result();
+    }
+
+    public function faq_topics_count($search = '', $audience = '', $status = '')
+    {
+        $this->db->from('faq f');
+        $this->apply_search($search, array('f.category', 'f.FAQ'));
+        if ($audience !== '') $this->db->where('f.user_type', $audience);
+        $this->apply_display_filter($status, 'f.display');
+        return $this->db->count_all_results();
+    }
+
+    public function faq_topics_paginated($limit, $offset, $search = '', $audience = '', $status = '')
+    {
+        $this->db->select('f.*, (SELECT COUNT(*) FROM faq_answers a WHERE a.category = f.ID) AS answer_count', FALSE)->from('faq f');
+        $this->apply_search($search, array('f.category', 'f.FAQ'));
+        if ($audience !== '') $this->db->where('f.user_type', $audience);
+        $this->apply_display_filter($status, 'f.display');
+        return $this->db->order_by('f.user_type', 'ASC')->order_by('f.category', 'ASC')->order_by('f.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+    }
+
+    public function advisories_count($search = '', $status = '')
+    {
+        $this->db->from('advisory a');
+        $this->apply_search($search, array('a.title', 'a.under_title', 'a.s_title'));
+        $this->apply_display_filter($status, 'a.display');
+        return $this->db->count_all_results();
+    }
+
+    public function advisories_paginated($limit, $offset, $search = '', $status = '')
+    {
+        $this->db->select('a.*, (SELECT COUNT(*) FROM advisory_text t WHERE t.advisory_id = a.ID) AS detail_count', FALSE)->from('advisory a');
+        $this->apply_search($search, array('a.title', 'a.under_title', 'a.s_title'));
+        $this->apply_display_filter($status, 'a.display');
+        return $this->db->order_by('a.ID', 'DESC')->limit((int) $limit, (int) $offset)->get()->result();
+    }
+
+    public function channel_categories_count($search = '', $product_type = null)
+    {
+        $this->db->from('channelcategory c');
+        $this->apply_search($search, array('c.name'));
+        if ($product_type !== null) $this->db->where('c.Product_type', (int) $product_type);
+        return $this->db->count_all_results();
+    }
+
+    public function channel_categories_paginated($limit, $offset, $search = '', $product_type = null)
+    {
+        $this->db->select('c.*, (SELECT COUNT(*) FROM channels ch WHERE ch.category = c.ID) AS channel_count', FALSE)->from('channelcategory c');
+        $this->apply_search($search, array('c.name'));
+        if ($product_type !== null) $this->db->where('c.Product_type', (int) $product_type);
+        return $this->db->order_by('c.Product_type', 'ASC')->order_by('c.Column_no', 'ASC')->order_by('c.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+    }
+
+    public function packages_count($search = '', $service_type = '', $status = '')
+    {
+        $fields = array('package_name');
+        if ($this->db->field_exists('display_name', 'packages')) $fields[] = 'display_name';
+        $this->apply_search($search, $fields);
+        if ($service_type !== '' && $this->db->field_exists('service_type', 'packages')) $this->db->where('service_type', $service_type);
+        if ($this->db->field_exists('display', 'packages')) $this->apply_display_filter($status);
+        return $this->db->count_all_results('packages');
+    }
+
+    public function packages_paginated($limit, $offset, $search = '', $service_type = '', $status = '')
+    {
+        $fields = array('package_name');
+        if ($this->db->field_exists('display_name', 'packages')) $fields[] = 'display_name';
+        $this->apply_search($search, $fields);
+        if ($service_type !== '' && $this->db->field_exists('service_type', 'packages')) $this->db->where('service_type', $service_type);
+        if ($this->db->field_exists('display', 'packages')) $this->apply_display_filter($status);
+        if ($this->db->field_exists('service_type', 'packages')) $this->db->order_by('service_type', 'ASC');
+        return $this->db->order_by('ID', 'ASC')->limit((int) $limit, (int) $offset)->get('packages')->result();
+    }
+
+    public function payment_partners_count($search = '', $category = '', $status = '')
+    {
+        if (!$this->db->table_exists('payment_partners')) return 0;
+        $this->apply_search($search, array('name', 'slug', 'category'));
+        if ($category !== '') $this->db->where('category', $category);
+        $this->apply_display_filter($status);
+        return $this->db->count_all_results('payment_partners');
+    }
+
+    public function payment_partners_paginated($limit, $offset, $search = '', $category = '', $status = '')
+    {
+        if (!$this->db->table_exists('payment_partners')) return array();
+        $this->apply_search($search, array('name', 'slug', 'category'));
+        if ($category !== '') $this->db->where('category', $category);
+        $this->apply_display_filter($status);
+        return $this->db->order_by('display_order', 'ASC')->order_by('name', 'ASC')->limit((int) $limit, (int) $offset)->get('payment_partners')->result();
+    }
+
+    public function service_areas_count($search = '', $dwelling = '', $status = '')
+    {
+        $fields = array('areas.name');
+        if ($this->db->field_exists('region_name', 'areas')) $fields[] = 'areas.region_name';
+        $this->db->from('areas');
+        $this->apply_search($search, $fields);
+        if ($dwelling !== '') $this->db->where('areas.dwelling_type', $dwelling);
+        if ($this->db->field_exists('display', 'areas')) $this->apply_display_filter($status, 'areas.display');
+        return $this->db->count_all_results();
+    }
+
+    public function service_areas_paginated($limit, $offset, $search = '', $dwelling = '', $status = '')
+    {
+        $fields = array('areas.name');
+        if ($this->db->field_exists('region_name', 'areas')) $fields[] = 'areas.region_name';
+        $this->db->select('areas.*, (SELECT COUNT(*) FROM newratesareas n WHERE n.area_id = areas.ID) AS subarea_count', FALSE)->from('areas');
+        $this->apply_search($search, $fields);
+        if ($dwelling !== '') $this->db->where('areas.dwelling_type', $dwelling);
+        if ($this->db->field_exists('display', 'areas')) $this->apply_display_filter($status, 'areas.display');
+        if ($this->db->field_exists('display_order', 'areas')) $this->db->order_by('areas.display_order', 'ASC');
+        return $this->db->order_by('areas.name', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+    }
+
+    private function apply_search($search, array $fields)
+    {
+        $search = trim((string) $search);
+        if ($search === '' || !$fields) return;
+        $this->db->group_start();
+        foreach ($fields as $index => $field) {
+            if ($index === 0) $this->db->like($field, $search);
+            else $this->db->or_like($field, $search);
+        }
+        $this->db->group_end();
+    }
+
+    private function apply_display_filter($status, $field = 'display')
+    {
+        if ($status === 'live') $this->db->where($field, 1);
+        if ($status === 'hidden') $this->db->where($field, 0);
+    }
+
+    private function apply_promo_status($status)
+    {
+        if ($status === 'archived') $this->db->where('expired', 1);
+        if ($status === 'live') $this->db->where('expired', 0)->where('display', 1);
+        if ($status === 'hidden') $this->db->where('expired', 0)->where('display', 0);
+    }
     public function cms_page_find($page_key)
     {
         if (!$this->db->table_exists('cms_pages')) return null;

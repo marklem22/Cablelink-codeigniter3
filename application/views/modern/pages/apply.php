@@ -397,8 +397,8 @@ foreach ($internet_plans as $plan) {
 </div>
 <!-- Submission boundary -->
 <div class="submit-cta">
-<p>Review is available in this prototype. Transmission requires a client-approved endpoint, payload contract, validation rules, and secure document handling.</p>
-<button class="button button--primary btn-apply" disabled="" id="application-submit" type="button">
+<p>Your application will be saved to Cablelink's application database. Supporting documents are validated and stored securely with your application reference.</p>
+<button class="button button--primary btn-apply" disabled="" id="application-submit" onclick="submitApplication()" type="button">
             Submit Application
             <svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
 </button>
@@ -716,13 +716,74 @@ foreach ($internet_plans as $plan) {
     var data=new FormData();
     data.append('service_type',state.service==='tv'?'CableTV':'Internet');
     var packageName=state.service==='tv'&&state.tvPlan?state.tvPlan.id:(state.bundleSpeed?(state.bundleSpeed.key||((state.bundleFamily+'-'+state.bundleTech+'-'+state.bundleSpeed.speed).replace(/\s+/g,'-'))):'');
-    data.append('package',packageName); data.append('first_name',document.getElementById('fname').value.trim()); data.append('middle_name',document.getElementById('mname').value.trim()); data.append('last_name',document.getElementById('lname').value.trim()); data.append('mobile',document.getElementById('mobile').value.trim()); data.append('email',document.getElementById('email').value.trim()); data.append('province',document.getElementById('province').value.trim()); data.append('city',document.getElementById('city').value.trim()); data.append('barangay',document.getElementById('barangay').value.trim()); data.append('house_number',document.getElementById('housenum').value.trim()); data.append('street',document.getElementById('street').value.trim()); data.append('village',document.getElementById('village').value.trim()); data.append('resident_type',state.propType==='tenant'?'Tenant':'Owner'); data.append('preferred_contact','Email'); data.append('valid_id',validId.files[0]); data.append('proof_billing',proof.files[0]);
+    var allowedExtensions=['pdf','jpg','jpeg','png'], maxBytes=5*1024*1024;
+    for(var fileInput of [validId,proof]){
+      var file=fileInput.files[0], ext=file&&file.name.indexOf('.')!==-1?file.name.split('.').pop().toLowerCase():'';
+      if(!file||allowedExtensions.indexOf(ext)===-1){status.textContent='Supporting documents must be PDF, JPG, JPEG, or PNG files.';status.className='application-status is-error';fileInput.focus();return;}
+      if(file.size>maxBytes){status.textContent='Each supporting document must be 5 MB or smaller.';status.className='application-status is-error';fileInput.focus();return;}
+    }
+    data.append('package',packageName); data.append('first_name',document.getElementById('fname').value.trim()); data.append('middle_name',document.getElementById('mname').value.trim()); data.append('last_name',document.getElementById('lname').value.trim()); data.append('mobile',document.getElementById('mobile').value.trim()); data.append('email',document.getElementById('email').value.trim()); data.append('province',document.getElementById('province').value.trim()); data.append('city',document.getElementById('city').value.trim()); data.append('barangay',document.getElementById('barangay').value.trim()); data.append('house_number',document.getElementById('housenum').value.trim()); data.append('street',document.getElementById('street').value.trim()); data.append('village',document.getElementById('village').value.trim()); data.append('resident_type',state.propType==='tenant'?'Tenant':'Owner'); data.append('preferred_contact','Email'); data.append('terms_consent',terms.checked?'1':'0'); data.append('privacy_consent',privacy.checked?'1':'0'); data.append('valid_id',validId.files[0]); data.append('proof_billing',proof.files[0]);
     submit.disabled=true;status.textContent='Submitting your application…';status.className='application-status is-warning';
-    fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}}).then(function(r){return r.text().then(function(t){var j;try{j=JSON.parse(t);}catch(e){throw new Error(t||'Unexpected server response.');}return j;});}).then(function(result){if(result&&result.ok===false)throw new Error(result.message||'Application could not be submitted.');if(result&&result.application_ref_no){status.textContent='Application submitted successfully. Your reference number is '+result.application_ref_no+'. Please save this number for follow-up.';status.className='application-status is-success';submit.textContent='Submitted — '+result.application_ref_no;submit.disabled=true;[validId,proof,terms,privacy].forEach(function(el){el.disabled=true;});return;}var msg='';Object.keys(result||{}).some(function(k){if(typeof result[k]==='string'&&result[k]){msg=result[k];return true;}return false;});throw new Error(msg||'Please check the application fields and try again.');}).catch(function(err){status.textContent=err.message||'Application could not be submitted.';status.className='application-status is-error';submit.disabled=false;});
+    fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}}).then(function(r){return r.text().then(function(t){var j;try{j=JSON.parse(t);}catch(e){throw new Error(t||'Unexpected server response.');}if(!r.ok&&(!j||j.ok!==false))throw new Error('The server returned HTTP '+r.status+'.');return j;});}).then(function(result){if(result&&result.ok===false)throw new Error(result.message||'Application could not be submitted.');if(result&&result.application_ref_no){var mailNote=result.notification_mode==='test'?(result.email_sent?' A test notification email was sent to the configured testing inbox.':' The application was saved, but the test email could not be sent from this local environment. Check SMTP connectivity.'):'';status.textContent='Application submitted successfully. Your reference number is '+result.application_ref_no+'. Please save this number for follow-up.'+mailNote;status.className='application-status is-success';submit.textContent='Submitted — '+result.application_ref_no;submit.disabled=true;[validId,proof,terms,privacy].forEach(function(el){el.disabled=true;});return;}throw new Error((result&&result.message)||'Please check the application fields and try again.');}).catch(function(err){status.textContent=err.message||'Application could not be submitted.';status.className='application-status is-error';submit.disabled=false;syncSubmitAvailability();});
   };
+
+  // ===== AGREEMENTS + SUBMIT STATE =====
+  function syncSubmitAvailability(){
+    var submit=document.getElementById('application-submit');
+    var validId=document.getElementById('valid-id');
+    var proof=document.getElementById('proof-billing');
+    var terms=document.getElementById('terms-consent');
+    var privacy=document.getElementById('privacy-consent');
+    if(!submit||!validId||!proof||!terms||!privacy)return;
+    submit.disabled=!(validId.files.length&&proof.files.length&&terms.checked&&privacy.checked);
+  }
+
+  ['valid-id','proof-billing','terms-consent','privacy-consent'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el)el.addEventListener('change',syncSubmitAvailability);
+  });
+
+  document.querySelectorAll('[data-agreement-open]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var kind=btn.getAttribute('data-agreement-open');
+      var modal=document.getElementById(kind+'-agreement-modal');
+      if(!modal)return;
+      modal.hidden=false;
+      document.body.style.overflow='hidden';
+      var close=modal.querySelector('[data-agreement-close]');
+      if(close)close.focus();
+    });
+  });
+
+  document.querySelectorAll('[data-agreement-close]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var modal=btn.closest('.agreement-modal');
+      if(modal)modal.hidden=true;
+      document.body.style.overflow='';
+    });
+  });
+
+  document.querySelectorAll('[data-agreement-accept]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var kind=btn.getAttribute('data-agreement-accept');
+      var checkbox=document.getElementById(kind+'-consent');
+      if(checkbox)checkbox.checked=true;
+      var modal=btn.closest('.agreement-modal');
+      if(modal)modal.hidden=true;
+      document.body.style.overflow='';
+      syncSubmitAvailability();
+    });
+  });
+
+  document.addEventListener('keydown',function(event){
+    if(event.key!=='Escape')return;
+    document.querySelectorAll('.agreement-modal:not([hidden])').forEach(function(modal){modal.hidden=true;});
+    document.body.style.overflow='';
+  });
 
   // ===== INIT =====
   renderSpeedCards();
+  syncSubmitAvailability();
 
 
   // ===== PRE-FILL FROM URL PARAMS =====

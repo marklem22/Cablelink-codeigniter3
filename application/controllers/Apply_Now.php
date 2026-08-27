@@ -2,6 +2,9 @@
 
 class Apply_Now extends CI_Controller{
 	private $data;
+	private $last_email_error = '';
+	// TEMPORARY SAFETY SWITCH: keep FALSE while production notifications are being tested.
+	private $production_email_enabled = FALSE;
 	
 	function __construct()
 	{
@@ -115,8 +118,14 @@ class Apply_Now extends CI_Controller{
 		if ($house_number === '') $errors['house_number'] = 'House Number is required.';
 		if (empty($_FILES['valid_id']['name'])) $errors['valid_id'] = 'Valid ID is required.';
 		if (empty($_FILES['proof_billing']['name'])) $errors['proof_billing'] = 'Proof of Billing is required.';
+		if ((string)$this->input->post('terms_consent') !== '1') $errors['terms_consent'] = 'You must accept the Terms of Service.';
+		if ((string)$this->input->post('privacy_consent') !== '1') $errors['privacy_consent'] = 'You must accept the Privacy Policy.';
 		if ($errors) {
-			echo json_encode($errors);
+			echo json_encode(array(
+				'ok' => FALSE,
+				'message' => reset($errors),
+				'errors' => $errors,
+			));
 			return;
 		}
 
@@ -159,7 +168,12 @@ class Apply_Now extends CI_Controller{
 
 		$apply = $this->Subscribe->apply($application);
 		if (!$apply) {
-			echo json_encode(array('ok'=>FALSE,'message'=>'We could not save the application. Please try again.'));
+			$db_error = method_exists($this->Subscribe, 'get_last_apply_error') ? $this->Subscribe->get_last_apply_error() : '';
+			$message = 'We could not save the application. Please try again.';
+			if ($this->is_local_request() && $db_error !== '') {
+				$message .= ' Database error: ' . $db_error;
+			}
+			echo json_encode(array('ok'=>FALSE,'message'=>$message));
 			return;
 		}
 
@@ -211,15 +225,42 @@ class Apply_Now extends CI_Controller{
 			'Valid ID File' => $valid_relative,
 			'Proof of Billing File' => $proof_relative,
 		);
-		$this->send_email($tosend); // Best-effort: a mail outage must not discard a saved application.
+		$is_local = $this->is_local_request();
+		$email_sent = FALSE;
+		$notification_mode = 'disabled';
+
+		// Local development may send only to the configured Gmail test recipient.
+		// Production email is intentionally disabled until Cablelink confirms the live mail flow.
+		if ($is_local || $this->production_email_enabled) {
+			$email_sent = $this->send_email($tosend); // Best-effort: a mail outage must not discard a saved application.
+			$notification_mode = $is_local ? 'test' : 'production';
+		} else {
+			log_message('info', 'Production application email intentionally skipped for ' . $application_ref_no . '.');
+		}
+
 		$this->session->set_flashdata('application_ref_no', $application_ref_no);
 
-		echo json_encode(array(
+		if ($notification_mode === 'disabled') {
+			$message = 'Application submitted successfully. Production email notifications are temporarily disabled.';
+		} elseif ($email_sent) {
+			$message = 'Application submitted successfully and the notification email was sent.';
+		} else {
+			$message = 'Application submitted successfully, but the notification email could not be sent from this server.';
+		}
+
+		$response = array(
 			'ok' => TRUE,
 			'application_ref_no' => $application_ref_no,
-			'refresh_form' => 'subscribe-form',
-			'reload_page' => base_url() . 'subscribe/success'
-		));
+			'email_sent' => (bool)$email_sent,
+			'notification_mode' => $notification_mode,
+			'message' => $message,
+			'refresh_form' => 'application-form',
+			'reload_page' => site_url('apply')
+		);
+		if ($is_local && !$email_sent && $this->last_email_error !== '') {
+			$response['email_error'] = $this->last_email_error;
+		}
+		echo json_encode($response);
 	}
 
 	private function upload_application_document($field, $upload_directory, $prefix)
@@ -293,50 +334,151 @@ class Apply_Now extends CI_Controller{
 	
 	function send_email($ContactData)
 	{
-		
+		$this->last_email_error = '';
 		$this->load->library('email');
-		$config = Array(
-				'protocol' 	=> 'smtp',
-				'smtp_host' => '103.5.63.75',//mail.cablelink.com.ph
-				'smtp_port' => 25,   
-				'mailtype'  => 'html',
-				'charset'   => 'utf-8',
-				'priority'	=> 1,
-				'wordwrap'	=> TRUE,
-				'newline'	=> "\r\n",
-				'crlf'		=> "\r\n"
-		);
-		$this->email->initialize($config);
-		
-		$sendData='<ul style="list-style:none">';
-		foreach($ContactData as $key=>$input){
-			if($key=="package_id"){
-				$convert_pkg=$this->Subscribe->get_single_package($input);
-				$input=$convert_pkg['package_name'];
+		$is_local = $this->is_local_request();
+
+		if ($is_local) {
+			$local_mail = $this->get_local_gmail_config();
+			if ($local_mail === FALSE) {
+				return FALSE;
 			}
-			$key=str_replace("_"," ",$key);
-			$sendData.='<li>
-							<strong><span style="min-width:100px">'.ucfirst($key).'</span></strong> : '.$input.'
-						</li>';
+			$config = array(
+				'protocol'     => 'smtp',
+				'smtp_host'    => 'smtp.gmail.com',
+				'smtp_port'    => 587,
+				'smtp_crypto'  => 'tls',
+				'smtp_user'    => $local_mail['smtp_user'],
+				'smtp_pass'    => $local_mail['smtp_pass'],
+				'smtp_timeout' => 15,
+				'mailtype'     => 'html',
+				'charset'      => 'utf-8',
+				'priority'     => 1,
+				'wordwrap'     => TRUE,
+				'newline'      => "\r\n",
+				'crlf'         => "\r\n",
+			);
+			$recipient = $local_mail['recipient'];
+			$from_address = $local_mail['smtp_user'];
+			$from_name = 'Cablelink Website Test';
+		} else {
+			// Preserve the original Cablelink production SMTP behavior.
+			$config = array(
+				'protocol'     => 'smtp',
+				'smtp_host'    => '103.5.63.75', // mail.cablelink.com.ph
+				'smtp_port'    => 25,
+				'smtp_timeout' => 10,
+				'mailtype'     => 'html',
+				'charset'      => 'utf-8',
+				'priority'     => 1,
+				'wordwrap'     => TRUE,
+				'newline'      => "\r\n",
+				'crlf'         => "\r\n",
+			);
+			$recipient = 'sales@cablelink.com.ph';
+			$from_address = 'webmaster@cablelink.com.ph';
+			$from_name = 'Cablelink Website';
 		}
-		$sendData.='</ul>';
-		
-		$this->email->from('webmaster@cablelink.com.ph','cablelink.com.ph');
-		//$this->email->reply_to('webmaster@cablelink.com.ph','Adrian Causaren,Ronel Deita, Joann Moreno');
-		//$this->email->to('customerservice@cablelink.com.ph');
-		//$this->email->to('mis@cablelink.com.ph, jpmoreno@cablelink.com.ph'); 
-		//$this->email->to('jmvillamartin@cablelink.com.ph');
-		//$this->email->bcc('rsbielza@cablelink.com.ph');
-		$this->email->to('sales@cablelink.com.ph');
-		$this->email->bcc('rsbielza@cablelink.com.ph');
-		$this->email->subject('Message from Subscription Form');
+
+		$this->email->initialize($config);
+
+		$sendData = '<h2 style="font-family:Arial,sans-serif;margin:0 0 16px">New Cablelink Website Application</h2>';
+		$sendData .= '<table cellpadding="6" cellspacing="0" style="font-family:Arial,sans-serif;border-collapse:collapse;width:100%;max-width:760px">';
+		foreach ($ContactData as $key => $input) {
+			if ($key === 'package_id') {
+				$convert_pkg = $this->Subscribe->get_single_package($input);
+				$input = !empty($convert_pkg['package_name']) ? $convert_pkg['package_name'] : $input;
+			}
+			$label = ucwords(str_replace('_', ' ', (string)$key));
+			$sendData .= '<tr><td style="border-bottom:1px solid #e5e7eb;width:190px"><strong>'
+				. html_escape($label)
+				. '</strong></td><td style="border-bottom:1px solid #e5e7eb">'
+				. nl2br(html_escape((string)$input))
+				. '</td></tr>';
+		}
+		$sendData .= '</table>';
+		$sendData .= '<p style="font-family:Arial,sans-serif;color:#64748b">Supporting documents are stored securely and can be opened from the authenticated Applications page in the Cablelink CMS.</p>';
+
+		$this->email->clear(TRUE);
+		$this->email->from($from_address, $from_name);
+		$this->email->to($recipient);
+		if (!$is_local) {
+			$this->email->bcc('rsbielza@cablelink.com.ph');
+		}
+		if (!empty($ContactData['Email']) && filter_var($ContactData['Email'], FILTER_VALIDATE_EMAIL)) {
+			$this->email->reply_to($ContactData['Email']);
+		}
+		$reference = !empty($ContactData['Application Reference']) ? ' - ' . $ContactData['Application Reference'] : '';
+		$this->email->subject(($is_local ? '[TEST] ' : '') . 'New Website Application' . $reference);
 		$this->email->message($sendData);
-		$send=$this->email->send();
-		if($send){
-			return TRUE;
+
+		$sent = $this->email->send(FALSE);
+		if (!$sent) {
+			$reference_text = !empty($ContactData['Application Reference']) ? $ContactData['Application Reference'] : 'unknown reference';
+			$this->last_email_error = $is_local
+				? 'Gmail SMTP could not send the test message. Check the Gmail App Password and make sure PHP OpenSSL is enabled.'
+				: 'Cablelink SMTP could not send the notification.';
+			log_message('error', 'Application notification email failed for ' . $reference_text . '. ' . $this->last_email_error);
 		}
+		return (bool)$sent;
 	}
-	
+
+	private function get_local_gmail_config()
+	{
+		$user = trim((string)getenv('CABLELINK_TEST_SMTP_USER'));
+		$pass = trim((string)getenv('CABLELINK_TEST_SMTP_APP_PASSWORD'));
+		$recipient = trim((string)getenv('CABLELINK_TEST_EMAIL_TO'));
+
+		// For XAMPP development, keep the Gmail App Password outside htdocs/repository.
+		// Default Windows path for this project: C:\\xampp\\cablelink_local_email.php
+		$config_path = trim((string)getenv('CABLELINK_LOCAL_EMAIL_CONFIG'));
+		if ($config_path === '') {
+			$project_parent = dirname(rtrim(FCPATH, '/\\'));
+			$xampp_root = dirname($project_parent);
+			$config_path = $xampp_root . DIRECTORY_SEPARATOR . 'cablelink_local_email.php';
+		}
+
+		if (($user === '' || $pass === '') && is_file($config_path)) {
+			$settings = include $config_path;
+			if (is_array($settings)) {
+				if ($user === '' && !empty($settings['smtp_user'])) $user = trim((string)$settings['smtp_user']);
+				if ($pass === '' && !empty($settings['smtp_pass'])) $pass = preg_replace('/\s+/', '', (string)$settings['smtp_pass']);
+				if ($recipient === '' && !empty($settings['recipient'])) $recipient = trim((string)$settings['recipient']);
+			}
+		}
+
+		if ($recipient === '') $recipient = 'lemuelmark649@gmail.com';
+		if ($user === '') $user = 'lemuelmark649@gmail.com';
+		if ($pass === '') {
+			$this->last_email_error = 'Local Gmail SMTP is not configured. Create C:\\xampp\\cablelink_local_email.php from cablelink_local_email.example.php and add a Google App Password.';
+			log_message('error', $this->last_email_error);
+			return FALSE;
+		}
+
+		if (!filter_var($user, FILTER_VALIDATE_EMAIL) || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+			$this->last_email_error = 'The local Gmail SMTP user or recipient email address is invalid.';
+			log_message('error', $this->last_email_error);
+			return FALSE;
+		}
+
+		return array(
+			'smtp_user' => $user,
+			'smtp_pass' => $pass,
+			'recipient' => $recipient,
+		);
+	}
+
+	private function is_local_request()
+	{
+		$host = strtolower(trim((string)$this->input->server('HTTP_HOST', TRUE)));
+		$host = preg_replace('/:\\d+$/', '', $host);
+		if ($host === 'localhost' || $host === '127.0.0.1' || $host === '::1') return TRUE;
+		if (preg_match('/^192\\.168\\./', $host)) return TRUE;
+		if (preg_match('/^10\\./', $host)) return TRUE;
+		if (preg_match('/^172\\.(1[6-9]|2[0-9]|3[01])\\./', $host)) return TRUE;
+		return FALSE;
+	}
+
 	function cabletv()
 	{
 		$this->load->view('includes/subscribe/cabletv');

@@ -79,13 +79,19 @@ class Modern_admin extends CI_Controller
     public function carousel()
     {
         $edit_id = (int) $this->input->get('edit');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->carousel_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/carousel', array('search' => $search, 'status' => $status), 'carousel slides');
         $this->render('carousel', array(
             'page_title' => 'Homepage Carousel',
-            'items' => $this->content_admin->carousel_all(),
+            'items' => $this->content_admin->carousel_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $edit_id ? $this->content_admin->carousel_find($edit_id) : null,
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function carousel_save()
     {
         $this->require_post();
@@ -145,14 +151,20 @@ class Modern_admin extends CI_Controller
     {
         $edit_id = (int) $this->input->get('edit');
         $editing = $edit_id ? $this->content_admin->promo_find($edit_id) : null;
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('live', 'hidden', 'archived'));
+        $total = $this->content_admin->promo_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/promos', array('search' => $search, 'status' => $status), 'promotions');
         $this->render('promos', array(
             'page_title' => 'Promotions',
-            'items' => $this->content_admin->promo_all(),
+            'items' => $this->content_admin->promo_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $editing,
             'mechanics' => $editing ? $this->content_admin->promo_mechanics($edit_id) : array(),
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function promo_save()
     {
         $this->require_post();
@@ -258,13 +270,19 @@ class Modern_admin extends CI_Controller
     public function tvc()
     {
         $edit_id = (int) $this->input->get('edit');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->tvc_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/tvc', array('search' => $search, 'status' => $status), 'TVC records');
         $this->render('tvc', array(
             'page_title' => 'TVC Library',
-            'items' => $this->content_admin->tvc_all(),
+            'items' => $this->content_admin->tvc_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $edit_id ? $this->content_admin->tvc_find($edit_id) : null,
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function tvc_save()
     {
         $this->require_post();
@@ -303,13 +321,17 @@ class Modern_admin extends CI_Controller
     public function offices()
     {
         $edit_id = (int) $this->input->get('edit');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $total = $this->content_admin->offices_count($search);
+        $pagination = $this->pagination_state($total, 'admin/offices', array('search' => $search), 'office records');
         $this->render('offices', array(
             'page_title' => 'Offices & Payment Centers',
-            'items' => $this->content_admin->offices_all(),
+            'items' => $this->content_admin->offices_paginated($pagination['per_page'], $pagination['offset'], $search),
             'editing' => $edit_id ? $this->content_admin->office_find($edit_id) : null,
+            'search' => $search,
+            'pagination' => $pagination,
         ));
     }
-
     public function office_save()
     {
         $this->require_post();
@@ -341,14 +363,20 @@ class Modern_admin extends CI_Controller
     {
         $edit_id = (int) $this->input->get('edit');
         $editing = $edit_id ? $this->content_admin->career_find($edit_id) : null;
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('featured', 'hidden'));
+        $total = $this->content_admin->careers_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/careers', array('search' => $search, 'status' => $status), 'career records');
         $this->render('careers', array(
             'page_title' => 'Careers',
-            'items' => $this->content_admin->careers_all(),
+            'items' => $this->content_admin->careers_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $editing,
             'descriptions' => $editing ? $this->content_admin->career_descriptions($edit_id) : array(),
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function career_save()
     {
         $this->require_post();
@@ -363,16 +391,27 @@ class Modern_admin extends CI_Controller
         }
         $gender = $this->input->post('gender');
         if (!in_array($gender, array('Male','Female','Female / Male'), true)) $gender = 'Female / Male';
-        $this->content_admin->career_save($id, array(
+        $experience_items = $this->clean_plain_list($this->input->post('experience_items'));
+        $job_descriptions = $this->clean_plain_list($this->input->post('job_descriptions'), TRUE);
+
+        $career_id = $this->content_admin->career_save_full($id, array(
             'job_title' => $this->input->post('job_title', TRUE),
             'location' => $this->input->post('location', TRUE),
             'department' => $this->input->post('department', TRUE),
             'featured' => $this->input->post('featured') ? 1 : 0,
             'gender' => $gender,
             'age' => $this->input->post('age', TRUE),
-            'course' => $this->input->post('course', FALSE),
-            'experience' => $this->input->post('experience', FALSE),
-        ));
+            'course' => trim(strip_tags((string) $this->input->post('course', FALSE))),
+            // Store plain text with one requirement per line. The public Careers view already
+            // understands newline-separated requirements and legacy HTML values.
+            'experience' => implode("\n", $experience_items),
+        ), $job_descriptions);
+
+        if (!$career_id) {
+            $this->flash_error('The vacancy could not be saved. Please try again.');
+            redirect('admin/careers' . ($id ? '?edit=' . $id : ''));
+        }
+
         $this->flash_success($id ? 'Career updated.' : 'Career added.');
         redirect('admin/careers');
     }
@@ -401,16 +440,53 @@ class Modern_admin extends CI_Controller
         redirect('admin/careers?edit=' . (int) $career_id);
     }
 
+
+    /**
+     * Normalize repeatable admin text fields into safe plain-text items.
+     * Legacy careers data may contain <li>, <br>, and &nbsp; fragments; admins
+     * should never need to edit those HTML fragments directly.
+     */
+    private function clean_plain_list($values, $preserve_line_breaks = FALSE)
+    {
+        if (!is_array($values)) $values = array();
+        $clean = array();
+        foreach ($values as $value) {
+            $value = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", (string) $value);
+            $value = preg_replace('/<\s*\/\s*li\s*>/i', "\n", $value);
+            $value = html_entity_decode(strip_tags($value), ENT_QUOTES, 'UTF-8');
+            $value = str_replace("\xC2\xA0", ' ', $value);
+            if ($preserve_line_breaks) {
+                $lines = preg_split('/[\r\n]+/', $value);
+                $normalized = array();
+                foreach ($lines as $line) {
+                    $line = trim(preg_replace('/^[\s•\-]+/u', '', (string) $line));
+                    if ($line !== '') $normalized[] = $line;
+                }
+                $value = implode("\n", $normalized);
+            } else {
+                $value = trim(preg_replace('/\s+/u', ' ', $value));
+            }
+            if ($value !== '') $clean[] = $value;
+        }
+        return $clean;
+    }
+
     public function troubleshooting()
     {
         $edit_id = (int) $this->input->get('edit');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->troubleshooting_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/troubleshooting', array('search' => $search, 'status' => $status), 'troubleshooting guides');
         $this->render('troubleshooting', array(
             'page_title' => 'Troubleshooting Guides',
-            'items' => $this->content_admin->troubleshooting_all(),
+            'items' => $this->content_admin->troubleshooting_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $edit_id ? $this->content_admin->troubleshooting_find($edit_id) : null,
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function troubleshooting_save()
     {
         $this->require_post();
@@ -442,24 +518,37 @@ class Modern_admin extends CI_Controller
 
     public function applications()
     {
+        $search = trim((string) $this->input->get('search', TRUE));
+        $allowed_statuses = array('New', 'Viewed', 'Contacted', 'For Verification', 'Approved', 'For Installation', 'Completed', 'Rejected', 'Cancelled');
+        $status = $this->validated_filter('status', $allowed_statuses);
+        $total = $this->content_admin->applications_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/applications', array('search' => $search, 'status' => $status), 'applications');
         $this->render('applications', array(
             'page_title' => 'Website Applications',
-            'items' => $this->content_admin->applications_all(),
+            'items' => $this->content_admin->applications_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
+            'search' => $search,
+            'status_filter' => $status,
+            'status_options' => $allowed_statuses,
+            'pagination' => $pagination,
         ));
     }
-
     public function application_status($id)
     {
         $this->require_post();
         if (!$this->content_admin->application_find($id)) show_404();
-        $status = ucfirst(strtolower(trim((string) $this->input->post('status'))));
-        if (!in_array($status, array('New', 'Viewed'), true)) $status = 'New';
+        $allowed = array('New', 'Viewed', 'Contacted', 'For Verification', 'Approved', 'For Installation', 'Completed', 'Rejected', 'Cancelled');
+        $requested = trim((string) $this->input->post('status'));
+        $status = 'New';
+        foreach ($allowed as $option) {
+            if (strcasecmp($requested, $option) === 0) {
+                $status = $option;
+                break;
+            }
+        }
         $this->content_admin->application_status_save($id, $status);
         $this->flash_success('Application status updated.');
         redirect('admin/applications');
     }
-
-
     public function application_document($id, $type)
     {
         $item = $this->content_admin->application_find($id);
@@ -502,15 +591,23 @@ class Modern_admin extends CI_Controller
         $topic_id = (int) $this->input->get('edit');
         $answer_id = (int) $this->input->get('answer');
         $editing = $topic_id ? $this->content_admin->faq_topic_find($topic_id) : null;
+        $search = trim((string) $this->input->get('search', TRUE));
+        $audience = $this->validated_filter('audience', array('subs', 'non_subs'));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->faq_topics_count($search, $audience, $status);
+        $pagination = $this->pagination_state($total, 'admin/faq', array('search' => $search, 'audience' => $audience, 'status' => $status), 'FAQ topics');
         $this->render('faq', array(
             'page_title' => 'FAQ Manager',
-            'topics' => $this->content_admin->faq_topics_all(),
+            'topics' => $this->content_admin->faq_topics_paginated($pagination['per_page'], $pagination['offset'], $search, $audience, $status),
             'editing' => $editing,
             'answers' => $editing ? $this->content_admin->faq_answers($topic_id) : array(),
             'answer_editing' => ($editing && $answer_id) ? $this->content_admin->faq_answer_find($answer_id, $topic_id) : null,
+            'search' => $search,
+            'audience_filter' => $audience,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function faq_topic_save()
     {
         $this->require_post();
@@ -591,15 +688,21 @@ class Modern_admin extends CI_Controller
         $edit_id = (int) $this->input->get('edit');
         $detail_id = (int) $this->input->get('detail');
         $editing = $edit_id ? $this->content_admin->advisory_find($edit_id) : null;
+        $search = trim((string) $this->input->get('search', TRUE));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->advisories_count($search, $status);
+        $pagination = $this->pagination_state($total, 'admin/advisories', array('search' => $search, 'status' => $status), 'advisories');
         $this->render('advisories', array(
             'page_title' => 'Advisories',
-            'items' => $this->content_admin->advisories_all(),
+            'items' => $this->content_admin->advisories_paginated($pagination['per_page'], $pagination['offset'], $search, $status),
             'editing' => $editing,
             'details' => $editing ? $this->content_admin->advisory_details($edit_id) : array(),
             'detail_editing' => ($editing && $detail_id) ? $this->content_admin->advisory_detail_find($detail_id, $edit_id) : null,
+            'search' => $search,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function advisory_save()
     {
         $this->require_post();
@@ -670,16 +773,56 @@ class Modern_admin extends CI_Controller
         $category_id = (int) $this->input->get('category');
         $edit_category_id = (int) $this->input->get('edit_category');
         $edit_channel_id = (int) $this->input->get('edit_channel');
+        $requested_view = trim((string) $this->input->get('view', TRUE));
+        if (!in_array($requested_view, array('categories', 'channels'), true)) {
+            $requested_view = ($category_id || $edit_channel_id) ? 'channels' : 'categories';
+        }
+        if ($edit_category_id) $requested_view = 'categories';
+
+        $category_search = trim((string) $this->input->get('category_search', TRUE));
+        $category_product_type = (int) $this->input->get('category_product_type');
+        if (!in_array($category_product_type, array(1, 2, 3, 4), true)) $category_product_type = null;
+        $channel_search = trim((string) $this->input->get('channel_search', TRUE));
+        $channel_type = $this->validated_filter('channel_type', array('basic495', 'basicplus', 'addons', 'otherpackage'));
+
+        $category_total = $this->content_admin->channel_categories_count($category_search, $category_product_type);
+        $category_query = array(
+            'view' => 'categories',
+            'category_search' => $category_search,
+            'category_product_type' => $category_product_type,
+        );
+        $category_pagination = $this->pagination_state($category_total, 'admin/channels', $category_query, 'channel categories', 'category_page', 'category_per_page');
+
+        $total_items = $this->content_admin->channels_count($category_id ?: null, $channel_search, $channel_type);
+        $channel_query = array(
+            'view' => 'channels',
+            'category' => $category_id ?: '',
+            'channel_search' => $channel_search,
+            'channel_type' => $channel_type,
+        );
+        $pagination = $this->pagination_state($total_items, 'admin/channels', $channel_query, 'channels');
+
         $this->render('channels', array(
             'page_title' => 'Channel Lineup',
-            'categories' => $this->content_admin->channel_categories_all(),
+            'active_view' => $requested_view,
+            'categories' => $this->content_admin->channel_categories_paginated($category_pagination['per_page'], $category_pagination['offset'], $category_search, $category_product_type),
+            'category_options' => $this->content_admin->channel_categories_all(),
+            'category_search' => $category_search,
+            'category_product_type' => $category_product_type,
+            'category_pagination' => $category_pagination,
             'selected_category_id' => $category_id,
             'editing_category' => $edit_category_id ? $this->content_admin->channel_category_find($edit_category_id) : null,
-            'items' => $this->content_admin->channels_all($category_id ?: null),
+            'items' => $this->content_admin->channels_paginated($pagination['per_page'], $pagination['offset'], $category_id ?: null, $channel_search, $channel_type),
+            'channel_search' => $channel_search,
+            'channel_type' => $channel_type,
+            'total_items' => $total_items,
+            'per_page' => $pagination['per_page'],
+            'current_page' => $pagination['page'],
+            'total_pages' => $pagination['total_pages'],
+            'pagination' => $pagination,
             'editing_channel' => $edit_channel_id ? $this->content_admin->channel_find($edit_channel_id) : null,
         ));
     }
-
     public function channel_category_save()
     {
         $this->require_post();
@@ -690,7 +833,7 @@ class Modern_admin extends CI_Controller
         $this->form_validation->set_rules('Column_no', 'Column number', 'trim|required|integer');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
-            redirect('admin/channels' . ($id ? '?edit_category=' . $id : ''));
+            redirect('admin/channels?view=categories' . ($id ? '&edit_category=' . $id : ''));
         }
         $this->content_admin->channel_category_save($id, array(
             'name' => strtoupper((string) $this->input->post('name', TRUE)),
@@ -698,7 +841,7 @@ class Modern_admin extends CI_Controller
             'Column_no' => max(1, (int) $this->input->post('Column_no')),
         ));
         $this->flash_success($id ? 'Channel category updated.' : 'Channel category added.');
-        redirect('admin/channels');
+        redirect('admin/channels?view=categories');
     }
 
     public function channel_category_delete($id)
@@ -708,7 +851,7 @@ class Modern_admin extends CI_Controller
         if (!$item) show_404();
         if ($this->content_admin->channel_count_for_category($id) > 0) {
             $this->flash_error('This category still contains channels. Move or delete those channels first.');
-            redirect('admin/channels?category=' . (int) $id);
+            redirect('admin/channels?view=channels&category=' . (int) $id);
         }
         $this->content_admin->channel_category_delete($id);
         $this->flash_success('Channel category deleted.');
@@ -721,15 +864,16 @@ class Modern_admin extends CI_Controller
         $id = (int) $this->input->post('id');
         if ($id && !$this->content_admin->channel_find($id)) show_404();
         $category = (int) $this->input->post('category');
+        $return_page = max(1, (int) $this->input->post('return_page'));
         if (!$this->content_admin->channel_category_find($category)) {
             $this->flash_error('Please select a valid channel category.');
-            redirect('admin/channels');
+            redirect('admin/channels?view=channels');
         }
         $this->form_validation->set_rules('channel_no', 'Channel number', 'trim|required|integer');
         $this->form_validation->set_rules('name', 'Channel name', 'trim|required');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
-            redirect('admin/channels?category=' . $category . ($id ? '&edit_channel=' . $id : ''));
+            redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page . ($id ? '&edit_channel=' . $id : ''));
         }
         $type = $this->input->post('channel_type');
         if (!in_array($type, array('basic495','basicplus','addons','otherpackage'), true)) $type = 'basic495';
@@ -743,7 +887,7 @@ class Modern_admin extends CI_Controller
             'img' => $this->input->post('img', TRUE),
         ));
         $this->flash_success($id ? 'Channel updated.' : 'Channel added.');
-        redirect('admin/channels?category=' . $category);
+        redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page);
     }
 
     public function channel_delete($id)
@@ -752,9 +896,10 @@ class Modern_admin extends CI_Controller
         $item = $this->content_admin->channel_find($id);
         if (!$item) show_404();
         $category = (int) $item->category;
+        $return_page = max(1, (int) $this->input->get('page'));
         $this->content_admin->channel_delete($id);
         $this->flash_success('Channel deleted.');
-        redirect('admin/channels?category=' . $category);
+        redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page);
     }
 
     public function package_save()
@@ -835,13 +980,21 @@ class Modern_admin extends CI_Controller
     public function payment_partners()
     {
         $edit_id = (int) $this->input->get('edit');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $category = $this->validated_filter('category', array('bank', 'payment-center', 'e-wallet', 'other'));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->payment_partners_count($search, $category, $status);
+        $pagination = $this->pagination_state($total, 'admin/payment-partners', array('search' => $search, 'category' => $category, 'status' => $status), 'payment partners');
         $this->render('payment_partners', array(
             'page_title' => 'Payment Partners',
-            'items' => $this->content_admin->payment_partners_all(),
+            'items' => $this->content_admin->payment_partners_paginated($pagination['per_page'], $pagination['offset'], $search, $category, $status),
             'editing' => $edit_id ? $this->content_admin->payment_partner_find($edit_id) : null,
+            'search' => $search,
+            'category_filter' => $category,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function payment_partner_save()
     {
         $this->require_post();
@@ -900,15 +1053,29 @@ class Modern_admin extends CI_Controller
     public function service_areas()
     {
         $edit_id = (int) $this->input->get('edit');
+        $subarea_area_id = (int) $this->input->get('subareas');
+        $edit_subarea_id = (int) $this->input->get('edit_subarea');
         $editing = $edit_id ? $this->content_admin->service_area_find($edit_id) : null;
+        $subarea_area = $subarea_area_id ? $this->content_admin->service_area_find($subarea_area_id) : null;
+        $subarea_editing = ($subarea_area && $edit_subarea_id) ? $this->content_admin->service_subarea_find($edit_subarea_id, $subarea_area_id) : null;
+        $search = trim((string) $this->input->get('search', TRUE));
+        $dwelling = $this->validated_filter('dwelling', array('all', 'sdu', 'mdu'));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->service_areas_count($search, $dwelling, $status);
+        $pagination = $this->pagination_state($total, 'admin/service-areas', array('search' => $search, 'dwelling' => $dwelling, 'status' => $status), 'service areas');
         $this->render('service_areas', array(
             'page_title' => 'Service Areas',
-            'items' => $this->content_admin->service_areas_all(),
+            'items' => $this->content_admin->service_areas_paginated($pagination['per_page'], $pagination['offset'], $search, $dwelling, $status),
             'editing' => $editing,
-            'subareas' => $editing ? $this->content_admin->service_subareas($edit_id) : array(),
+            'subarea_area' => $subarea_area,
+            'subareas' => $subarea_area ? $this->content_admin->service_subareas($subarea_area_id) : array(),
+            'subarea_editing' => $subarea_editing,
+            'search' => $search,
+            'dwelling_filter' => $dwelling,
+            'status_filter' => $status,
+            'pagination' => $pagination,
         ));
     }
-
     public function service_area_save()
     {
         $this->require_post();
@@ -966,7 +1133,7 @@ class Modern_admin extends CI_Controller
             $this->content_admin->service_subarea_save($id, array('area_id'=>$area_id,'name'=>trim((string)$this->input->post('name', TRUE))));
             $this->flash_success($id ? 'Sub-area updated.' : 'Sub-area added.');
         }
-        redirect('admin/service-areas?edit=' . $area_id);
+        redirect('admin/service-areas?subareas=' . $area_id);
     }
 
     public function service_subarea_delete($area_id, $id)
@@ -974,7 +1141,7 @@ class Modern_admin extends CI_Controller
         $this->require_post();
         $this->content_admin->service_subarea_delete($id, $area_id);
         $this->flash_success('Sub-area deleted.');
-        redirect('admin/service-areas?edit=' . (int)$area_id);
+        redirect('admin/service-areas?subareas=' . (int)$area_id);
     }
 
     public function privacy()
@@ -1006,22 +1173,94 @@ class Modern_admin extends CI_Controller
     {
         $package_id = (int) $this->input->get('edit_package');
         $flyer_id = (int) $this->input->get('edit_flyer');
+        $search = trim((string) $this->input->get('search', TRUE));
+        $service_type = $this->validated_filter('service_type', array('cabletv', 'bundle', 'internet'));
+        $status = $this->validated_filter('status', array('live', 'hidden'));
+        $total = $this->content_admin->packages_count($search, $service_type, $status);
+        $pagination = $this->pagination_state($total, 'admin/catalog', array('search' => $search, 'service_type' => $service_type, 'status' => $status), 'plans', 'package_page', 'package_per_page');
         $this->render('catalog', array(
             'page_title' => 'Plans & Cable TV Data',
-            'packages' => $this->content_admin->packages_all(),
+            'packages' => $this->content_admin->packages_paginated($pagination['per_page'], $pagination['offset'], $search, $service_type, $status),
             'package_editing' => $package_id ? $this->content_admin->package_find($package_id) : null,
+            'package_search' => $search,
+            'service_type_filter' => $service_type,
+            'status_filter' => $status,
+            'package_pagination' => $pagination,
             'cabletv' => $this->content_admin->cabletv_all(),
             'flyer_editing' => $flyer_id ? $this->content_admin->cabletv_find($flyer_id) : null,
         ));
     }
+    private function validated_filter($name, array $allowed)
+    {
+        $value = trim((string) $this->input->get($name, TRUE));
+        return in_array($value, $allowed, true) ? $value : '';
+    }
+
+    private function pagination_state($total, $route, array $query, $label, $page_param = 'page', $per_page_param = 'per_page')
+    {
+        $per_page = (int) $this->input->get($per_page_param);
+        if (!in_array($per_page, array(10, 20, 25, 50), true)) $per_page = 20;
+        $total = max(0, (int) $total);
+        $total_pages = max(1, (int) ceil($total / $per_page));
+        $page = min(max(1, (int) $this->input->get($page_param)), $total_pages);
+        foreach ($query as $key => $value) {
+            if ($value === '' || $value === null || $value === 0) unset($query[$key]);
+        }
+        $query[$per_page_param] = $per_page;
+        return array(
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $per_page,
+            'total_pages' => $total_pages,
+            'offset' => ($page - 1) * $per_page,
+            'base_url' => site_url($route),
+            'query' => $query,
+            'label' => $label,
+            'page_param' => $page_param,
+            'per_page_param' => $per_page_param,
+        );
+    }
 
     private function render($page, array $data)
     {
+        $descriptions = array(
+            'dashboard' => 'Monitor Cablelink website content and jump into each publishing workflow.',
+            'carousel' => 'Manage homepage slides, ordering, responsive artwork and visibility.',
+            'promos' => 'Publish promotions and maintain their supporting mechanics.',
+            'tvc' => 'Manage Cablelink commercial videos without loading every MP4 in the list.',
+            'offices' => 'Maintain branch, payment-center and contact information.',
+            'careers' => 'Publish vacancies and manage their detailed requirements.',
+            'troubleshooting' => 'Maintain support guides, PDFs and video references.',
+            'applications' => 'Review website applications, customer uploads and workflow status.',
+            'faq' => 'Organize subscriber and non-subscriber questions and answers.',
+            'advisories' => 'Publish customer notices and their detail paragraphs.',
+            'channels' => 'Manage channel categories and the paginated Cablelink lineup.',
+            'catalog' => 'Maintain plans, pricing metadata and Cable TV flyer records.',
+            'payment_partners' => 'Manage payment facilities, instructions, links and visibility.',
+            'service_areas' => 'Maintain coverage areas, availability and selected sub-areas.',
+            'privacy' => 'Edit the Privacy Notice displayed by the modern public website.',
+        );
+        $actions = array(
+            'carousel' => array(array('label' => 'Add slide', 'drawer' => 'carousel-editor', 'icon' => 'plus', 'primary' => true)),
+            'promos' => array(array('label' => 'Add promotion', 'drawer' => 'promo-editor', 'icon' => 'plus', 'primary' => true)),
+            'tvc' => array(array('label' => 'Add TVC', 'drawer' => 'tvc-editor', 'icon' => 'plus', 'primary' => true)),
+            'offices' => array(array('label' => 'Add office', 'drawer' => 'office-editor', 'icon' => 'plus', 'primary' => true)),
+            'careers' => array(array('label' => 'Add vacancy', 'drawer' => 'career-editor', 'icon' => 'plus', 'primary' => true)),
+            'troubleshooting' => array(array('label' => 'Add guide', 'drawer' => 'troubleshooting-editor', 'icon' => 'plus', 'primary' => true)),
+            'faq' => array(array('label' => 'Add FAQ topic', 'drawer' => 'faq-editor', 'icon' => 'plus', 'primary' => true)),
+            'advisories' => array(array('label' => 'Add advisory', 'drawer' => 'advisory-editor', 'icon' => 'plus', 'primary' => true)),
+            'channels' => array(array('label' => 'Add category', 'drawer' => 'channel-category-editor', 'icon' => 'plus'), array('label' => 'Add channel', 'drawer' => 'channel-editor', 'icon' => 'plus', 'primary' => true)),
+            'catalog' => array(array('label' => 'Add flyer', 'drawer' => 'flyer-editor', 'icon' => 'plus'), array('label' => 'Add plan', 'drawer' => 'package-editor', 'icon' => 'plus', 'primary' => true)),
+            'payment_partners' => array(array('label' => 'Add partner', 'drawer' => 'payment-partner-editor', 'icon' => 'plus', 'primary' => true)),
+            'service_areas' => array(array('label' => 'Add service area', 'drawer' => 'service-area-editor', 'icon' => 'plus', 'primary' => true)),
+            'privacy' => array(array('label' => 'Preview', 'url' => site_url('privacy'), 'icon' => 'external', 'target' => '_blank')),
+        );
+        $data['page_description'] = isset($data['page_description']) ? $data['page_description'] : (isset($descriptions[$page]) ? $descriptions[$page] : 'Manage Cablelink website content.');
+        $data['page_actions'] = isset($data['page_actions']) ? $data['page_actions'] : (isset($actions[$page]) ? $actions[$page] : array());
         $data['content_view'] = 'modern_admin/pages/' . $page;
         $data['admin_username'] = $this->authenticated_username();
         $this->load->view('modern_admin/template', $data);
     }
-
     private function authenticated_username()
     {
         $session_user = (string) $this->session->userdata('admin_username');

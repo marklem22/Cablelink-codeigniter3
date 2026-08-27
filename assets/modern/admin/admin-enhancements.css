@@ -1,0 +1,444 @@
+/* Cablelink admin UX fixes layered on top of the existing Tailwind admin stylesheet. */
+
+.ma-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .25rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid #dbe5f0;
+  border-radius: .75rem;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+
+.ma-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: .5rem 1rem;
+  border-radius: .55rem;
+  color: #526279;
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.ma-tab:hover { background: #f1f6fb; color: #0f2747; }
+.ma-tab.is-active { background: #1263ca; color: #fff; box-shadow: 0 4px 12px rgba(18,99,202,.18); }
+
+.ma-subarea-stack { display: flex; flex-direction: column; gap: 1.25rem; }
+.ma-subarea-summary { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+.ma-subarea-summary p { margin: 0; color: #64748b; font-size: .875rem; line-height: 1.55; }
+.ma-subarea-list { display: flex; flex-direction: column; gap: .65rem; }
+.ma-subarea-list .ma-answer-row { gap: 1rem; }
+.ma-subarea-list .ma-answer-row > strong { min-width: 0; overflow-wrap: anywhere; }
+
+/* Prevent background scroll while editing in a drawer. */
+body.ma-drawer-open { overflow: hidden; }
+
+/* Keep drawer elements out of layout when closed even if a legacy stylesheet conflicts. */
+.ma-drawer[hidden] { display: none !important; }
+
+/* Subtle, GPU-friendly admin motion. */
+.ma-reveal {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition-property: opacity, transform;
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--ma-reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.ma-reveal.is-visible { opacity: 1; transform: translate3d(0,0,0); will-change: auto; }
+
+.ma-channel-card,
+.ma-media-row {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ma-channel-card:hover,
+  .ma-media-row:hover {
+    transform: translateY(-1px);
+    border-color: #c8d8ea;
+    box-shadow: 0 8px 22px rgba(15,39,71,.07);
+  }
+}
+
+@media (max-width: 640px) {
+  .ma-tabs { display: flex; width: 100%; }
+  .ma-tab { flex: 1 1 0; }
+  .ma-subarea-list .ma-answer-row { align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-reveal,
+  .ma-channel-card,
+  .ma-media-row,
+  .ma-tab {
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* Centered admin modal variant. Reuses the existing drawer open/close API so
+   page actions keep working, but presents the editor as a focused dialog. */
+.ma-modal.ma-drawer {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 1rem !important;
+}
+
+.ma-modal.ma-drawer[hidden] { display: none !important; }
+
+.ma-modal .ma-modal-backdrop,
+.ma-modal .ma-drawer-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  background: rgba(15, 23, 42, .54) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: default;
+}
+
+.ma-modal .ma-drawer-panel.ma-modal-panel {
+  position: relative !important;
+  inset: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  z-index: 1 !important;
+  width: min(920px, calc(100vw - 2rem)) !important;
+  max-width: 920px !important;
+  height: auto !important;
+  max-height: calc(100dvh - 2rem) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border: 1px solid #dbe5f0 !important;
+  border-radius: 1rem !important;
+  background: #fff !important;
+  box-shadow: 0 28px 80px rgba(15, 39, 71, .28) !important;
+  transform: none !important;
+  animation: ma-modal-enter 180ms cubic-bezier(.2,.7,.2,1) both;
+}
+
+.ma-modal-form {
+  min-height: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.ma-modal .ma-modal-head {
+  flex: 0 0 auto;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: rgba(255,255,255,.98);
+}
+
+.ma-modal-subtitle {
+  margin: .35rem 0 0;
+  color: #64748b;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.ma-modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  background: #f8fafc;
+}
+
+.ma-modal-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.ma-form-section {
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: .875rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15,23,42,.03);
+}
+
+.ma-form-section-compact { padding-block: 1rem; }
+
+.ma-form-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.ma-form-section-head h3 {
+  margin: .15rem 0 0;
+  color: #0f2747;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ma-form-section-head p:not(.ma-kicker) {
+  margin: .3rem 0 0;
+  color: #64748b;
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.ma-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.ma-field-span-2 { grid-column: 1 / -1; }
+
+.ma-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .45rem;
+  color: #334155;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.ma-repeat-list {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.ma-repeat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .65rem;
+}
+
+.ma-repeat-row textarea {
+  min-height: 3.25rem;
+  resize: vertical;
+}
+
+.ma-repeat-remove {
+  margin-top: .15rem;
+  color: #64748b;
+}
+
+.ma-repeat-remove:hover {
+  color: #b91c1c;
+  background: #fff1f2;
+}
+
+@keyframes ma-modal-enter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (max-width: 720px) {
+  .ma-modal.ma-drawer { padding: .5rem !important; }
+  .ma-modal .ma-drawer-panel.ma-modal-panel {
+    width: calc(100vw - 1rem) !important;
+    max-height: calc(100dvh - 1rem) !important;
+    border-radius: .85rem !important;
+  }
+  .ma-modal .ma-modal-head,
+  .ma-modal-body,
+  .ma-modal-footer { padding-left: 1rem; padding-right: 1rem; }
+  .ma-form-grid { grid-template-columns: 1fr; }
+  .ma-field-span-2 { grid-column: auto; }
+  .ma-form-section-head { flex-direction: column; }
+  .ma-form-section-head .ma-btn { width: 100%; justify-content: center; }
+  .ma-modal-footer .ma-btn { flex: 1 1 0; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-modal .ma-drawer-panel.ma-modal-panel { animation: none !important; }
+}
+
+/* Ensure the careers modal controls remain consistent even on installations
+   where the compiled Tailwind admin stylesheet is an older build. */
+.ma-modal .ma-field input,
+.ma-modal .ma-field select,
+.ma-modal .ma-field textarea,
+.ma-modal .ma-repeat-row textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd8e6;
+  border-radius: .65rem;
+  background: #fff;
+  color: #17233a;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.45;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.ma-modal .ma-field input,
+.ma-modal .ma-field select {
+  min-height: 2.65rem;
+  padding: .65rem .8rem;
+}
+
+.ma-modal .ma-field textarea,
+.ma-modal .ma-repeat-row textarea {
+  padding: .75rem .8rem;
+}
+
+.ma-modal .ma-field input:focus,
+.ma-modal .ma-field select:focus,
+.ma-modal .ma-field textarea:focus,
+.ma-modal .ma-repeat-row textarea:focus {
+  border-color: #1263ca;
+  box-shadow: 0 0 0 3px rgba(18,99,202,.12);
+}
+
+/* Careers editor tabs: keep related vacancy content in one modal without a long vertical workflow. */
+.ma-career-tabs {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.ma-career-tablist {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .75rem 1.5rem 0;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ma-career-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .65rem .85rem .8rem;
+  border: 0;
+  border-radius: .6rem .6rem 0 0;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.ma-career-tab:hover { color: #0f2747; background: #f8fafc; }
+.ma-career-tab:focus-visible { outline: 2px solid #1263ca; outline-offset: -2px; }
+
+.ma-career-tab::after {
+  content: '';
+  position: absolute;
+  left: .75rem;
+  right: .75rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px 999px 0 0;
+  background: transparent;
+}
+
+.ma-career-tab.is-active { color: #0f5fc4; background: #f8fbff; }
+.ma-career-tab.is-active::after { background: #1263ca; }
+
+.ma-career-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 .35rem;
+  border-radius: 999px;
+  background: #eef4fb;
+  color: #47627f;
+  font-size: .7rem;
+  font-weight: 800;
+}
+
+.ma-career-tab.is-active .ma-career-tab-count {
+  background: #dbeafe;
+  color: #0753a8;
+}
+
+.ma-career-tab-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ma-career-tab-panel { width: 100%; }
+.ma-career-tab-panel[hidden] { display: none !important; }
+.ma-career-tab-panel.is-active { animation: ma-career-panel-in 160ms ease both; }
+
+.ma-career-visibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ma-career-visibility strong {
+  display: block;
+  color: #0f2747;
+  font-size: .9rem;
+}
+
+.ma-career-visibility p {
+  margin: .25rem 0 0;
+  color: #64748b;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+@keyframes ma-career-panel-in {
+  from { opacity: .6; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (max-width: 720px) {
+  .ma-career-tablist { padding-left: 1rem; padding-right: 1rem; }
+  .ma-career-tab { padding-inline: .7rem; }
+  .ma-career-visibility { align-items: flex-start; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-career-tab-panel.is-active { animation: none !important; }
+}

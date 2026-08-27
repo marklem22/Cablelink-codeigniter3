@@ -2,6 +2,7 @@
 $cable_plans = isset($cable_plans) && is_array($cable_plans) ? $cable_plans : array();
 $channel_lineups = isset($channel_lineups) && is_array($channel_lineups) ? $channel_lineups : array();
 $internet_plans = isset($internet_plans) && is_array($internet_plans) ? $internet_plans : array();
+$plans_hero_image = base_url('assets/modern/hero_bg/plans_bg.png');
 $basic_lite_count = isset($channel_lineups['basic']) && (int)$channel_lineups['basic']->channel_count > 0 ? (int)$channel_lineups['basic']->channel_count : 53;
 $basic_495_count = isset($channel_lineups['plus']) && (int)$channel_lineups['plus']->channel_count > 0 ? (int)$channel_lineups['plus']->channel_count : 65;
 $basic_plus_count = isset($channel_lineups['premium']) && (int)$channel_lineups['premium']->channel_count > 0 ? (int)$channel_lineups['premium']->channel_count : 126;
@@ -35,6 +36,7 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
 <main id="main-content">
 
 <section class="hero hero--plans" id="plans">
+<img alt="" aria-hidden="true" class="plans-hero__background" src="<?php echo html_escape($plans_hero_image); ?>">
 <div class="ph-glow1"></div>
 <div class="ph-glow2"></div>
 <div class="ph-cross" style="top:15%;left:8%">+</div>

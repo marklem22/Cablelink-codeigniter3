@@ -274,6 +274,22 @@ $privacy_fallback = <<<'PRIVACY_FALLBACK'
 </div>
 PRIVACY_FALLBACK;
 $privacy_content = $privacy_page && trim((string) $privacy_page->content) !== '' ? (string) $privacy_page->content : $privacy_fallback;
+
+// Normalize the privacy seal URL for both fallback and CMS-saved HTML.
+// Using base_url() keeps the image working when the CI3 project is hosted
+// inside a subfolder such as /cablelink_ci3_modern/.
+$privacy_seal_url = base_url('assets/modern/images/privacypolicy/dpseal_2024.png');
+$privacy_content = str_replace(
+    array(
+        'src="assets/modern/images/privacypolicy/dpseal_2024.png"',
+        "src='assets/modern/images/privacypolicy/dpseal_2024.png'",
+        'src="/assets/modern/images/privacypolicy/dpseal_2024.png"',
+        'src="assets/images/privacypolicy/dpseal_2024.png"',
+        'src="assets/img/privacypolicy/dpseal_2024.png"'
+    ),
+    'src="' . html_escape($privacy_seal_url) . '"',
+    $privacy_content
+);
 ?>
 <main id="main-content">
 <section class="hero hero--compact support-hero privacy-hero">

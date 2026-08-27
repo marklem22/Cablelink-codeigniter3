@@ -322,9 +322,20 @@ foreach ($tvc_items as $item) {
         if (d === n - 2) return 'far-prev';
         return 'hidden';
       }
+      function syncFanStageHeight() {
+        var activeCard = cards[cur];
+        var activeImage = activeCard && activeCard.querySelector('img');
+        if (!activeImage || !activeImage.complete || !activeImage.naturalHeight) return;
+        var imageHeight = activeImage.getBoundingClientRect().height;
+        if (imageHeight) stage.style.height = Math.ceil(imageHeight * 1.06) + 'px';
+      }
+      cards.forEach(function (card) {
+        card.querySelector('img').addEventListener('load', syncFanStageHeight);
+      });
       function render() {
         cards.forEach(function (c, i) { c.className = 'fan-card ' + getClass(i) });
         dots.forEach(function (d, i) { d.classList.toggle('on', i === cur) });
+        window.requestAnimationFrame(syncFanStageHeight);
       }
       function go(idx) { cur = mod(idx); render() }
       function reset() { clearInterval(timer); timer = setInterval(function () { go(cur + 1) }, 4500) }
@@ -334,6 +345,7 @@ foreach ($tvc_items as $item) {
       dots.forEach(function (d) { d.addEventListener('click', function () { go(+d.dataset.i); reset() }) });
       addSwipeNavigation(stage, function () { go(cur - 1); reset() }, function () { go(cur + 1); reset() });
       render();
+      window.addEventListener('resize', syncFanStageHeight);
       reset();
       }
 
@@ -366,7 +378,8 @@ foreach ($tvc_items as $item) {
       tvcFeaturedVideo.loop = true;
       tvcFeaturedVideo.playsInline = true;
 
-      function tvcPath(file) { return <?php echo json_encode(base_url('assets/img/tvc/')); ?> + encodeURIComponent(file); }
+      var tvcBasePath = <?php echo json_encode(rtrim(base_url('assets/img/tvc/'), '/') . '/'); ?>;
+      function tvcPath(file) { return tvcBasePath + encodeURIComponent(file); }
 
       function tvcPauseFeatured() {
         tvcFeaturedVideo.pause();
