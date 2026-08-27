@@ -54,7 +54,7 @@ $dashboard_cards = array(
     <article><div class="ma-map-title"><strong>Channel catalog</strong><code>channelcategory &middot; channels</code></div><p>Basic Lite, Basic 495, Basic Plus and other channel group records.</p></article>
     <article><div class="ma-map-title"><strong>Plans &amp; flyers</strong><code>packages &middot; cabletv</code></div><p>Internet speed/price tiers, bundled TV details, visibility, ordering and Cable TV flyer images.</p></article>
     <article><div class="ma-map-title"><strong>Payment &amp; coverage</strong><code>payment_partners &middot; areas &middot; newratesareas</code></div><p>Payment instructions, partner links, service-area availability and coverage metadata.</p></article>
-    <article><div class="ma-map-title"><strong>Applications</strong><code>application_2</code></div><p>Modern Apply Now submissions, customer documents and the WEB-YYYYMMDD-##### application reference.</p></article>
+    <article><div class="ma-map-title"><strong>Applications</strong><code>application_2</code></div><p>Modern Apply Now submissions, customer documents and the WEB-YYYYMMDD-00001 application reference.</p></article>
   </div>
   <p class="ma-note"><span class="ma-note-icon"><?php echo ma_icon('database', 'h-4 w-4'); ?></span><span><strong>Database scope</strong><br>The dashboard uses the existing Cablelink tables. Review database migrations separately before applying them to any environment.</span></p>
 </section>

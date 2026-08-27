@@ -24,22 +24,9 @@ $status_filter = isset($status_filter) ? $status_filter : '';
   <?php if (!$items): ?>
     <p class="ma-empty">No service areas match this view.</p>
   <?php else: ?>
-    <div class="ma-list">
-      <?php foreach ($items as $item): ?>
-        <article class="ma-media-row ma-media-row-no-thumb">
-          <div class="ma-media-copy">
-            <div class="ma-row-title"><strong><?php echo html_escape($item->name); ?></strong><?php if (isset($item->display)): ?><span class="ma-status <?php echo (int)$item->display === 1 ? 'on' : 'off'; ?>"><?php echo (int)$item->display === 1 ? 'Live' : 'Hidden'; ?></span><?php endif; ?></div>
-            <p><?php echo !empty($item->region_name) ? html_escape($item->region_name) : html_escape($item->dwelling_type); ?></p>
-            <small><?php echo (int)$item->subarea_count; ?> sub-areas<?php if (isset($item->iblaze_available)): ?> &middot; I-Blaze <?php echo (int)$item->iblaze_available ? 'Yes' : 'No'; ?> &middot; FiberLink <?php echo (int)$item->fiberlink_available ? 'Yes' : 'No'; ?><?php endif; ?></small>
-          </div>
-          <div class="ma-row-actions">
-            <a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/service-areas') . '?subareas=' . (int)$item->ID; ?>">Sub-areas</a>
-            <a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/service-areas') . '?edit=' . (int)$item->ID; ?>">Edit</a>
-            <?php if (isset($item->display)): ?><form method="post" action="<?php echo site_url('admin/service-areas/toggle/' . (int)$item->ID); ?>"><button class="ma-btn ma-btn-small" type="submit"><?php echo (int)$item->display === 1 ? 'Hide' : 'Show'; ?></button></form><?php endif; ?>
-          </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
+    <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Area</th><th>Region / dwelling</th><th>Sub-areas</th><th>Service availability</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      <?php foreach ($items as $item): ?><tr><td><strong><?php echo html_escape($item->name); ?></strong></td><td><?php echo !empty($item->region_name) ? html_escape($item->region_name) : html_escape($item->dwelling_type); ?></td><td><?php echo (int)$item->subarea_count; ?></td><td><?php if (isset($item->iblaze_available)): ?>I-Blaze <?php echo (int)$item->iblaze_available ? 'Yes' : 'No'; ?><small class="ma-table-sub">FiberLink <?php echo (int)$item->fiberlink_available ? 'Yes' : 'No'; ?></small><?php else: ?>&mdash;<?php endif; ?></td><td><?php if (isset($item->display)): ?><span class="ma-status <?php echo (int)$item->display === 1 ? 'on' : 'off'; ?>"><?php echo (int)$item->display === 1 ? 'Live' : 'Hidden'; ?></span><?php else: ?>&mdash;<?php endif; ?></td><td><div class="ma-row-actions"><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/service-areas') . '?subareas=' . (int)$item->ID; ?>">Sub-areas</a><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/service-areas') . '?edit=' . (int)$item->ID; ?>">Edit</a><?php if (isset($item->display)): ?><form method="post" action="<?php echo site_url('admin/service-areas/toggle/' . (int)$item->ID); ?>"><button class="ma-btn ma-btn-small" type="submit"><?php echo (int)$item->display === 1 ? 'Hide' : 'Show'; ?></button></form><?php endif; ?></div></td></tr><?php endforeach; ?>
+    </tbody></table></div>
   <?php endif; ?>
   <?php $this->load->view('modern_admin/partials/pagination', array('pagination' => $pagination)); ?>
 </section>
@@ -52,15 +39,25 @@ $status_filter = isset($status_filter) ? $status_filter : '';
 )); ?>
 <?php echo form_open('admin/service-areas/save', array('class' => 'ma-form')); ?>
   <input type="hidden" name="id" value="<?php echo $editing ? (int)$editing->ID : 0; ?>">
+  <div class="ma-editor-tabs" data-admin-tabs>
+    <div class="ma-career-tablist ma-editor-tablist" role="tablist" aria-label="Service area editor sections">
+      <button class="ma-career-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="area-panel-details" data-admin-tab="details">Area details</button>
+      <button class="ma-career-tab" type="button" role="tab" aria-selected="false" aria-controls="area-panel-coverage" data-admin-tab="coverage" tabindex="-1">Map &amp; availability</button>
+    </div>
+    <section class="ma-editor-tab-panel is-active" id="area-panel-details" role="tabpanel" data-admin-panel="details">
   <label>Area name<input type="text" name="name" required maxlength="100" value="<?php echo html_escape($editing ? $editing->name : ''); ?>"></label>
   <label>Region / notes<input type="text" name="region_name" maxlength="100" value="<?php echo html_escape($editing && isset($editing->region_name) ? $editing->region_name : ''); ?>"></label>
   <div class="ma-field-row">
     <label>Dwelling type<select name="dwelling_type"><?php foreach (array('all' => 'All','sdu' => 'SDU','mdu' => 'MDU') as $value => $label): ?><option value="<?php echo $value; ?>"<?php echo $editing && $editing->dwelling_type === $value ? ' selected' : ''; ?>><?php echo $label; ?></option><?php endforeach; ?></select></label>
     <label>Rate scope<select name="type_of_new_rate"><option value="entire"<?php echo !$editing || $editing->type_of_new_rate === 'entire' ? ' selected' : ''; ?>>Entire area</option><option value="selected"<?php echo $editing && $editing->type_of_new_rate === 'selected' ? ' selected' : ''; ?>>Selected sub-areas</option></select></label>
   </div>
+    </section>
+    <section class="ma-editor-tab-panel" id="area-panel-coverage" role="tabpanel" data-admin-panel="coverage" hidden>
   <div class="ma-field-row"><label>Latitude<input type="number" step="0.0000001" name="latitude" value="<?php echo html_escape($editing && isset($editing->latitude) ? $editing->latitude : ''); ?>"></label><label>Longitude<input type="number" step="0.0000001" name="longitude" value="<?php echo html_escape($editing && isset($editing->longitude) ? $editing->longitude : ''); ?>"></label></div>
   <div class="ma-check-row"><label class="ma-check"><input type="checkbox" name="iblaze_available" value="1"<?php echo !$editing || !isset($editing->iblaze_available) || (int)$editing->iblaze_available === 1 ? ' checked' : ''; ?>>I-Blaze</label><label class="ma-check"><input type="checkbox" name="fiberlink_available" value="1"<?php echo $editing && isset($editing->fiberlink_available) && (int)$editing->fiberlink_available === 1 ? ' checked' : ''; ?>>FiberLink</label><label class="ma-check"><input type="checkbox" name="display" value="1"<?php echo !$editing || !isset($editing->display) || (int)$editing->display === 1 ? ' checked' : ''; ?>>Visible</label></div>
   <label>Display order<input type="number" name="display_order" value="<?php echo $editing && isset($editing->display_order) ? (int)$editing->display_order : 0; ?>"></label>
+    </section>
+  </div>
   <button class="ma-btn ma-btn-primary" type="submit"><?php echo $editing ? 'Save area' : 'Add area'; ?></button>
 <?php echo form_close(); ?>
 <?php $this->load->view('modern_admin/partials/drawer_end'); ?>

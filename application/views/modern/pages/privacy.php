@@ -1,6 +1,60 @@
 <?php
 $privacy_page = isset($privacy_page) ? $privacy_page : null;
-$privacy_title = $privacy_page && !empty($privacy_page->title) ? $privacy_page->title : 'Cablelink Privacy Policy';
+
+$privacy_mojibake_score = function ($value) {
+    $value = (string)$value;
+    $score = 0;
+    foreach (array('Ã','Â','â','ð','�') as $marker) $score += substr_count($value, $marker);
+    if (preg_match_all('/[\x{0080}-\x{009F}]/u', $value, $matches)) $score += count($matches[0]);
+    return $score;
+};
+
+$privacy_repair_text = function ($value) use ($privacy_mojibake_score) {
+    $value = (string)$value;
+    if ($value === '' || $privacy_mojibake_score($value) === 0) return $value;
+    $best = $value;
+    $best_score = $privacy_mojibake_score($best);
+
+    for ($i = 0; $i < 7 && $best_score > 0; $i++) {
+        $candidates = array();
+        if (function_exists('mb_convert_encoding') && function_exists('mb_check_encoding')) {
+            foreach (array('ISO-8859-1','Windows-1252') as $target) {
+                $candidate = @mb_convert_encoding($best, $target, 'UTF-8');
+                if (is_string($candidate) && $candidate !== '' && @mb_check_encoding($candidate, 'UTF-8')) $candidates[] = $candidate;
+            }
+        }
+        if (function_exists('iconv')) {
+            foreach (array('ISO-8859-1','Windows-1252') as $target) {
+                $candidate = @iconv('UTF-8', $target . '//IGNORE', $best);
+                if (is_string($candidate) && $candidate !== '' && preg_match('//u', $candidate)) $candidates[] = $candidate;
+            }
+        }
+
+        $improved = false;
+        foreach ($candidates as $candidate) {
+            $score = $privacy_mojibake_score($candidate);
+            if ($score < $best_score && strlen($candidate) >= (int)(strlen($best) * .45)) {
+                $best = $candidate;
+                $best_score = $score;
+                $improved = true;
+                break;
+            }
+        }
+        if (!$improved) break;
+    }
+
+    return str_replace(
+        array('â€™','â€˜','â€œ','â€','â€“','â€”','â€¦','Â ','Ã±','Ã‘','Ã¡','Ã©','Ã­','Ã³','Ãº','Ã¼','Â'),
+        array('’','‘','“','”','–','—','…',' ','ñ','Ñ','á','é','í','ó','ú','ü',''),
+        $best
+    );
+};
+
+$privacy_title = $privacy_page && !empty($privacy_page->title)
+    ? $privacy_repair_text((string)$privacy_page->title)
+    : 'Cablelink Privacy Policy';
+$privacy_default_seal = 'assets/modern/images/privacypolicy/dpseal_2024.png';
+$privacy_seal_image = $privacy_default_seal;
 $privacy_fallback = <<<'PRIVACY_FALLBACK'
 <div class="privacy-policy-stack">
 <article class="card privacy-policy privacy-policy--intro">
@@ -273,23 +327,171 @@ $privacy_fallback = <<<'PRIVACY_FALLBACK'
 </article>
 </div>
 PRIVACY_FALLBACK;
-$privacy_content = $privacy_page && trim((string) $privacy_page->content) !== '' ? (string) $privacy_page->content : $privacy_fallback;
+$privacy_sections = array();
+if ($privacy_page && trim((string)$privacy_page->content) !== '') {
+    $privacy_decoded = json_decode((string)$privacy_page->content, true);
+    if (is_array($privacy_decoded) && isset($privacy_decoded['schema']) && $privacy_decoded['schema'] === 'privacy_sections_v1' && isset($privacy_decoded['sections']) && is_array($privacy_decoded['sections'])) {
+        if (!empty($privacy_decoded['seal_image'])) {
+            $candidate_seal = ltrim(str_replace('\\', '/', (string)$privacy_decoded['seal_image']), '/');
+            if (strpos($candidate_seal, 'assets/modern/images/privacypolicy/') === 0
+                && strpos($candidate_seal, '..') === false
+                && preg_match('/\.(?:jpe?g|png)$/i', $candidate_seal)) {
+                $privacy_seal_image = $candidate_seal;
+            }
+        }
+        foreach ($privacy_decoded['sections'] as $row) {
+            if (!is_array($row) || empty($row['display'])) continue;
+            $type = isset($row['section_type']) ? (string)$row['section_type'] : 'content';
+            $section = (object) array(
+                'section_type' => $type,
+                'icon' => isset($row['icon']) ? (string)$row['icon'] : 'document',
+                'title' => $privacy_repair_text(isset($row['title']) ? (string)$row['title'] : ''),
+                'content' => $privacy_repair_text(isset($row['content']) ? (string)$row['content'] : ''),
+            );
+            if ($type === 'contact' && isset($row['contact_fields']) && is_array($row['contact_fields'])) {
+                $section->contact_fields = (object) array(
+                    'corporation_name' => $privacy_repair_text(isset($row['contact_fields']['corporation_name']) ? (string)$row['contact_fields']['corporation_name'] : ''),
+                    'office_address' => $privacy_repair_text(isset($row['contact_fields']['office_address']) ? (string)$row['contact_fields']['office_address'] : ''),
+                    'contact_number' => $privacy_repair_text(isset($row['contact_fields']['contact_number']) ? (string)$row['contact_fields']['contact_number'] : ''),
+                    'dpo_email' => $privacy_repair_text(isset($row['contact_fields']['dpo_email']) ? (string)$row['contact_fields']['dpo_email'] : ''),
+                    'note' => $privacy_repair_text(isset($row['contact_fields']['note']) ? (string)$row['contact_fields']['note'] : ''),
+                );
+            }
+            $privacy_sections[] = $section;
+        }
+    }
+}
 
-// Normalize the privacy seal URL for both fallback and CMS-saved HTML.
-// Using base_url() keeps the image working when the CI3 project is hosted
-// inside a subfolder such as /cablelink_ci3_modern/.
-$privacy_seal_url = base_url('assets/modern/images/privacypolicy/dpseal_2024.png');
-$privacy_content = str_replace(
-    array(
-        'src="assets/modern/images/privacypolicy/dpseal_2024.png"',
-        "src='assets/modern/images/privacypolicy/dpseal_2024.png'",
-        'src="/assets/modern/images/privacypolicy/dpseal_2024.png"',
-        'src="assets/images/privacypolicy/dpseal_2024.png"',
-        'src="assets/img/privacypolicy/dpseal_2024.png"'
-    ),
-    'src="' . html_escape($privacy_seal_url) . '"',
-    $privacy_content
-);
+$privacy_icon_svg = function ($icon) {
+    switch ((string)$icon) {
+        case 'balance': return '<svg viewBox="0 0 24 24"><path d="M12 4v16M6 7h12"></path><path d="m7 7-3 5h6L7 7ZM17 7l-3 5h6l-3-5Z"></path><path d="M9 20h6"></path></svg>';
+        case 'person': return '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"></circle><path d="M5 21c.6-4 3-6 7-6s6.4 2 7 6"></path></svg>';
+        case 'clipboard': return '<svg viewBox="0 0 24 24"><rect height="16" rx="2" width="12" x="6" y="5"></rect><path d="M9 5V3h6v2M9 12l2 2 4-4M9 17h6"></path></svg>';
+        case 'shield': return '<svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.7-2.9 8.8-7 10-4.1-1.2-7-5.3-7-10V6l7-3Z"></path><path d="M9 12.5 11 15l4-5"></path></svg>';
+        case 'lock': return '<svg viewBox="0 0 24 24"><rect height="10" rx="2" width="14" x="5" y="10"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"></path></svg>';
+        case 'archive': return '<svg viewBox="0 0 24 24"><path d="M5 8h14v11H5z"></path><path d="M8 8V5h8v3M9 13h6"></path></svg>';
+        case 'mail': return '<svg viewBox="0 0 24 24"><rect height="12" rx="2" width="16" x="4" y="6"></rect><path d="m5 8 7 5 7-5"></path></svg>';
+        case 'document':
+        default: return '<svg viewBox="0 0 24 24"><path d="M7 3h7l3 3v15H7z"></path><path d="M14 3v4h4M10 12h4M10 16h4"></path></svg>';
+    }
+};
+
+$privacy_normalize_richtext = function ($html) {
+    $html = (string)$html;
+    $html = preg_replace('/<ul(?![^>]*\\bclass=)([^>]*)>/i', '<ul class="privacy-policy__list"$1>', $html);
+    $html = preg_replace('/<ol(?![^>]*\\bclass=)([^>]*)>/i', '<ol class="privacy-policy__list"$1>', $html);
+    return $html;
+};
+
+$privacy_contact_fields = function ($section) use ($privacy_repair_text) {
+    $defaults = array(
+        'corporation_name' => 'Cable Link & Holdings Corporation',
+        'office_address' => '8210 Dr. A. Santos Ave. San Isidro Parañaque City',
+        'contact_number' => '8825 6789',
+        'dpo_email' => 'clhc_dpo@cablelink.com.ph',
+        'note' => 'This Privacy Policy is effective on November 2, 2019. Revised on July 2024.',
+    );
+    if (isset($section->contact_fields) && is_object($section->contact_fields)) {
+        foreach ($defaults as $key => $value) {
+            if (isset($section->contact_fields->$key) && trim((string)$section->contact_fields->$key) !== '') {
+                $defaults[$key] = $privacy_repair_text((string)$section->contact_fields->$key);
+            }
+        }
+        return $defaults;
+    }
+
+    $html = isset($section->content) ? $privacy_repair_text((string)$section->content) : '';
+    if ($html !== '' && class_exists('DOMDocument')) {
+        $previous = libxml_use_internal_errors(true);
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $loaded = $dom->loadHTML('<!doctype html><html><body><div id="privacy-contact-public">' . $html . '</div></body></html>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if ($loaded) {
+            $xpath = new DOMXPath($dom);
+            $dds = $xpath->query('//*[@id="privacy-contact-public"]//dd');
+            $keys = array('corporation_name','office_address','contact_number','dpo_email');
+            foreach ($keys as $i => $key) {
+                if ($dds && $dds->item($i)) {
+                    $value = trim($privacy_repair_text((string)$dds->item($i)->textContent));
+                    if ($value !== '') $defaults[$key] = $value;
+                }
+            }
+            $note = $xpath->query('//*[@id="privacy-contact-public"]//*[contains(concat(" ", normalize-space(@class), " "), " privacy-policy__effective-date ")]')->item(0);
+            if ($note) {
+                $value = trim($privacy_repair_text((string)$note->textContent));
+                if ($value !== '') $defaults['note'] = $value;
+            }
+        }
+    }
+    return $defaults;
+};
+
+if ($privacy_sections) {
+    ob_start();
+    $privacy_detail_sections = array();
+    ?>
+    <div class="privacy-policy-stack">
+        <?php foreach ($privacy_sections as $privacy_index => $section): ?>
+            <?php if ((string)$section->section_type === 'intro'): ?>
+                <article class="card privacy-policy privacy-policy--intro">
+                    <header class="privacy-policy__intro">
+                        <div>
+                            <span class="section__tag">Privacy Policy</span>
+                            <h2 class="section__title" id="privacy-policy-title"><?php echo html_escape($section->title); ?></h2>
+                            <?php echo $privacy_normalize_richtext($section->content); ?>
+                        </div>
+                        <figure class="privacy-policy__seal"><img alt="Data Privacy seal" height="718" src="<?php echo html_escape(base_url($privacy_seal_image)); ?>" width="402"></figure>
+                    </header>
+                </article>
+            <?php else: $privacy_detail_sections[] = array($privacy_index, $section); endif; ?>
+        <?php endforeach; ?>
+        <?php if ($privacy_detail_sections): ?>
+        <article class="card privacy-policy privacy-policy--details"><div class="privacy-policy__content">
+            <?php foreach ($privacy_detail_sections as $privacy_detail): $privacy_index=$privacy_detail[0]; $section=$privacy_detail[1]; $section_id='privacy-section-'.((int)$privacy_index+1); $is_contact=(string)$section->section_type==='contact'; ?>
+            <section aria-labelledby="<?php echo html_escape($section_id); ?>"<?php echo $is_contact?' class="privacy-policy__contact"':''; ?>>
+                <span aria-hidden="true" class="privacy-policy__topic-icon"><?php echo $privacy_icon_svg($section->icon); ?></span>
+                <h2 id="<?php echo html_escape($section_id); ?>"><?php echo html_escape($section->title); ?></h2>
+                <?php if ($is_contact): $contact=$privacy_contact_fields($section); ?>
+                <dl>
+                    <div><dt>Corporation's Name</dt><dd><?php echo html_escape($contact['corporation_name']); ?></dd></div>
+                    <div><dt>Corporation's Office Address</dt><dd><?php echo html_escape($contact['office_address']); ?></dd></div>
+                    <div><dt>Corporation's Contact Number</dt><dd><?php echo html_escape($contact['contact_number']); ?></dd></div>
+                    <div><dt>DPO Email Address</dt><dd><?php if (filter_var($contact['dpo_email'], FILTER_VALIDATE_EMAIL)): ?><a href="mailto:<?php echo html_escape($contact['dpo_email']); ?>"><?php echo html_escape($contact['dpo_email']); ?></a><?php else: ?><?php echo html_escape($contact['dpo_email']); ?><?php endif; ?></dd></div>
+                </dl>
+                <?php if (trim($contact['note']) !== ''): $contact_note=html_escape($contact['note']); $contact_note=preg_replace('/\s+(Revised on)/i', '<br>$1', $contact_note, 1); ?>
+                <p class="privacy-policy__effective-date"><?php echo $contact_note; ?></p>
+                <?php endif; ?>
+                <?php else: ?>
+                <?php echo $privacy_normalize_richtext($section->content); ?>
+                <?php endif; ?>
+            </section>
+            <?php endforeach; ?>
+        </div></article>
+        <?php endif; ?>
+    </div>
+    <?php
+    $privacy_content = ob_get_clean();
+} else {
+    // Before the new section editor is saved for the first time, keep rendering
+    // the existing HTML stored in cms_pages so the public page is unchanged.
+    $privacy_content = $privacy_page && trim((string) $privacy_page->content) !== ''
+        ? $privacy_repair_text((string)$privacy_page->content)
+        : $privacy_fallback;
+
+    $privacy_seal_url = base_url($privacy_default_seal);
+    $privacy_content = str_replace(
+        array(
+            'src="assets/modern/images/privacypolicy/dpseal_2024.png"',
+            "src='assets/modern/images/privacypolicy/dpseal_2024.png'",
+            'src="/assets/modern/images/privacypolicy/dpseal_2024.png"',
+            'src="assets/images/privacypolicy/dpseal_2024.png"',
+            'src="assets/img/privacypolicy/dpseal_2024.png"'
+        ),
+        'src="' . html_escape($privacy_seal_url) . '"',
+        $privacy_content
+    );
+}
 ?>
 <main id="main-content">
 <section class="hero hero--compact support-hero privacy-hero">

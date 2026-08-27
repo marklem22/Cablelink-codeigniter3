@@ -6,7 +6,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?php echo html_escape($page_title); ?> &mdash; Cablelink Admin</title>
 <link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin.css?v=20260827-admin-system'); ?>">
-<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260827-ux-fixes'); ?>">
+<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260828-flat-toolbar'); ?>">
+<style>
+/* Same Cablelink logo typeface and proportions used by the public website. */
+@font-face{
+  font-family:"SF Grandezza";
+  src:url("<?php echo base_url('assets/modern/fonts/SF Grandezza Medium V2.woff2'); ?>") format("woff2"),
+      url("<?php echo base_url('assets/modern/fonts/SF Grandezza Medium V2.woff'); ?>") format("woff"),
+      url("<?php echo base_url('assets/modern/fonts/SF Grandezza Medium V2.ttf'); ?>") format("truetype");
+  font-style:normal;
+  font-weight:500;
+  font-display:swap;
+}
+.ma-brand--website,.ma-topbar-brand.ma-brand--website{gap:10px}
+.ma-brand-logo-image{display:block;width:34px;height:34px;object-fit:contain;flex:0 0 34px}
+.ma-brand-copy{display:grid;gap:2px;min-width:0}
+.ma-brand-copy strong{font-family:"SF Grandezza","Montserrat",sans-serif;font-size:clamp(1.1rem,1.3vw,1.34rem);line-height:1;font-weight:500;letter-spacing:.015em;white-space:nowrap}
+.ma-brand-copy small{font-family:"Montserrat",Arial,sans-serif;font-size:10px;line-height:1.25;white-space:nowrap}
+.ma-sidebar .ma-brand--website{gap:8px}
+.ma-sidebar .ma-brand-copy strong{font-size:1rem}
+.ma-topbar-brand .ma-brand-logo-image{width:30px;height:30px;flex-basis:30px}
+.ma-topbar-brand .ma-brand-copy strong{font-size:1rem}
+.ma-topbar-view-site{display:none}
+@media(min-width:640px){
+  .ma-topbar-view-site{display:inline-flex;flex:0 0 auto}
+  .ma-top-actions{margin-left:auto}
+}
+@media(max-width:640px){
+  .ma-topbar-brand .ma-brand-copy small{display:none}
+}
+</style>
 </head>
 <body class="ma-body">
 <div class="ma-shell">
@@ -16,8 +45,9 @@
 <div class="ma-main">
 <header class="ma-topbar">
 <button class="ma-topbar-menu" type="button" data-admin-sidebar-toggle="mobile" aria-controls="admin-sidebar" aria-expanded="false"><span class="sr-only">Toggle navigation</span><?php echo ma_icon('menu'); ?></button>
-<a class="ma-topbar-brand" href="<?php echo site_url('admin'); ?>"><span class="ma-brand-mark ma-brand-mark-small">CL</span><span><strong>Cablelink</strong><small>Website Admin</small></span></a>
-<div class="ma-top-actions"><a class="ma-btn ma-btn-ghost" href="<?php echo site_url(); ?>" target="_blank" rel="noopener"><?php echo ma_icon('external', 'h-4 w-4'); ?>View Website</a><span class="ma-user"><?php echo ma_icon('user', 'h-4 w-4'); ?><?php echo html_escape(isset($admin_username) ? (string) $admin_username : 'Admin'); ?></span><a class="ma-btn ma-btn-ghost" href="<?php echo site_url('admin/logout'); ?>"><?php echo ma_icon('logout', 'h-4 w-4'); ?>Log out</a></div>
+<a class="ma-topbar-brand ma-brand--website" href="<?php echo site_url('admin'); ?>"><img class="ma-brand-logo-image" src="<?php echo base_url('assets/modern/icons/cablelink_logo.png'); ?>" alt="Cablelink"><span class="ma-brand-copy"><strong>CABLELINK</strong><small>Website Admin</small></span></a>
+<a class="ma-btn ma-btn-ghost ma-topbar-view-site" href="<?php echo site_url(); ?>" target="_blank" rel="noopener"><?php echo ma_icon('external', 'h-4 w-4'); ?>View Website</a>
+<div class="ma-top-actions"><span class="ma-user"><?php echo ma_icon('user', 'h-4 w-4'); ?><?php echo html_escape(isset($admin_username) ? (string) $admin_username : 'Admin'); ?></span><a class="ma-btn ma-btn-ghost" href="<?php echo site_url('admin/logout'); ?>"><?php echo ma_icon('logout', 'h-4 w-4'); ?>Log out</a></div>
 </header>
 <main class="ma-content"><div class="ma-page-stack">
 <?php $this->load->view('modern_admin/partials/page_header'); ?>
@@ -27,6 +57,6 @@
 </div></main>
 </div>
 </div>
-<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260827-admin-system'); ?>"></script>
+<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260828-faq-sidecar'); ?>"></script>
 </body>
 </html>

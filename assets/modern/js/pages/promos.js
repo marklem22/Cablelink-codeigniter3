@@ -17,19 +17,6 @@
   cards.forEach(function (card) {
     card.tabIndex = 0;
     card.setAttribute('aria-haspopup', 'dialog');
-    card.querySelectorAll('.card-desc').forEach(function (description) {
-      var descriptionCopy = description.textContent.replace(/\s+/g, ' ').trim();
-      var readMore;
-      if (descriptionCopy.length <= 180) return;
-      description.classList.add('is-collapsible');
-      readMore = document.createElement('button');
-      readMore.className = 'card-desc-toggle';
-      readMore.type = 'button';
-      readMore.textContent = 'Read More';
-      readMore.setAttribute('aria-label', 'Read more about ' + cleanText(card.querySelector('.card-title')));
-      description.insertAdjacentElement('afterend', readMore);
-    });
-
     card.addEventListener('click', function (event) {
       event.preventDefault();
       openPromo(card);

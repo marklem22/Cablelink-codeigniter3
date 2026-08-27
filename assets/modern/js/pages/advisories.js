@@ -10,6 +10,7 @@
   var dialogTitle = document.querySelector('[data-advisory-dialog-title]');
   var dialogDetail = document.querySelector('[data-advisory-dialog-detail]');
   var closeButton = document.querySelector('[data-advisory-close]');
+  var advisoryData = window.CablelinkAdvisories || {};
 
   if (!tabs.length || !cards.length) return;
 
@@ -21,7 +22,7 @@
       tab.setAttribute('aria-selected', String(isActive));
     });
     cards.forEach(function (card) {
-      var isVisible = card.getAttribute('data-advisory-category') === category;
+      var isVisible = category === 'all' || card.getAttribute('data-advisory-category') === category;
       card.hidden = !isVisible;
       if (isVisible) count += 1;
     });
@@ -37,16 +38,18 @@
     var card = button.closest('[data-advisory-category]');
     var image = card && card.querySelector('img');
     var title = card && card.querySelector('.advisory-card__title');
-    var detail = card && card.querySelector('.advisory-card__summary');
-    if (!card || !image || !title) return;
+    var advisory = card ? advisoryData[card.getAttribute('data-advisory-id')] : null;
+    if (!card || !title) return;
 
-    dialogImage.src = image.currentSrc || image.src;
-    dialogImage.alt = image.alt;
-    dialogImage.width = image.width;
-    dialogImage.height = image.height;
+    if (image) {
+      dialogImage.src = image.currentSrc || image.src;
+      dialogImage.alt = image.alt;
+      dialogImage.width = image.width;
+      dialogImage.height = image.height;
+    }
     dialogType.textContent = card.getAttribute('data-advisory-category') === 'service' ? 'Service Advisory' : 'Channel Advisory';
     dialogTitle.textContent = title.textContent;
-    dialogDetail.textContent = detail ? detail.textContent : 'View the advisory image for complete information.';
+    dialogDetail.textContent = advisory && advisory.detail ? advisory.detail : 'View the advisory image for complete information.';
     dialog.showModal();
     if (closeButton) closeButton.focus();
   }
@@ -58,5 +61,5 @@
   if (closeButton && dialog) closeButton.addEventListener('click', function () { dialog.close(); });
   if (dialog) dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
 
-  selectCategory('channel');
+  selectCategory('all');
 }());

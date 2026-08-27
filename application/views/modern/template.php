@@ -36,9 +36,10 @@
       terms: <?php echo json_encode(site_url('terms')); ?>,
       troubleshooting: <?php echo json_encode(site_url('troubleshooting')); ?>
     });
+    window.CableLinkFaqSearchEntries = <?php echo json_encode(isset($faq_search_entries) ? $faq_search_entries : array(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   </script>
   <script src="assets/modern/js/site-config.js?v=ci3-20260823" defer></script>
-  <script src="assets/modern/js/site-shell-ci3.js?v=ci3-20260823" defer></script>
+  <script src="assets/modern/js/site-shell-ci3.js?v=ci3-20260827-faq-search" defer></script>
   <script src="assets/modern/js/ci3-forms.js?v=ci3-20260823" defer></script>
   <?php foreach ($head_scripts as $src): ?>
     <script src="<?php echo html_escape($src); ?>" defer></script>

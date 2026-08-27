@@ -57,9 +57,9 @@ class Modern_content_model extends CI_Model
     }
 
     /**
-     * FAQ tree grouped as audience -> high-level category -> questions.
-     * faq.FAQ is treated as the topic/fallback question and faq_answers holds the
-     * actual question/answer rows where they exist.
+     * FAQ tree grouped as audience -> high-level category -> FAQ topic -> answers.
+     * faq.FAQ is the topic/fallback question and faq_answers contains the related
+     * question/answer rows.
      */
     public function get_faq_groups()
     {
@@ -93,34 +93,69 @@ class Modern_content_model extends CI_Model
             if ($category === '') $category = 'General';
             if (!isset($out[$audience][$category])) $out[$audience][$category] = array();
 
+            $topic_title = trim(strip_tags(html_entity_decode((string) $topic->FAQ, ENT_QUOTES, 'UTF-8')));
+            if ($topic_title === '') $topic_title = 'General questions';
+            $topic_group = (object) array(
+                'id' => (int) $topic->ID,
+                'title' => $topic_title,
+                'items' => array(),
+            );
+
             $topic_answers = isset($answer_map[(int) $topic->ID]) ? $answer_map[(int) $topic->ID] : array();
             if ($topic_answers) {
                 foreach ($topic_answers as $answer) {
                     $question = trim(strip_tags(html_entity_decode((string) $answer->question, ENT_QUOTES, 'UTF-8')));
-                    if ($question === '') $question = trim(strip_tags(html_entity_decode((string) $topic->FAQ, ENT_QUOTES, 'UTF-8')));
+                    if ($question === '') $question = $topic_title;
                     if ($question === '') continue;
-                    $out[$audience][$category][] = (object) array(
+                    $topic_group->items[] = (object) array(
                         'id' => (int) $answer->ID,
                         'topic_id' => (int) $topic->ID,
-                        'topic' => (string) $topic->FAQ,
                         'question' => $question,
                         'answer' => $this->rewrite_legacy_links((string) $answer->answer),
                     );
                 }
             } else {
-                $question = trim(strip_tags(html_entity_decode((string) $topic->FAQ, ENT_QUOTES, 'UTF-8')));
-                if ($question !== '') {
-                    $out[$audience][$category][] = (object) array(
+                if ($topic_title !== '') {
+                    $topic_group->items[] = (object) array(
                         'id' => (int) $topic->ID,
                         'topic_id' => (int) $topic->ID,
-                        'topic' => (string) $topic->FAQ,
-                        'question' => $question,
+                        'question' => $topic_title,
                         'answer' => '',
                     );
                 }
             }
+            if ($topic_group->items) $out[$audience][$category][] = $topic_group;
         }
         return $out;
+    }
+
+    /**
+     * Flatten the published FAQ tree for the global website search.
+     * Stable database IDs keep header results valid when FAQ ordering changes.
+     */
+    public function get_faq_search_entries($groups = null)
+    {
+        if ($groups === null) $groups = $this->get_faq_groups();
+
+        $entries = array();
+        foreach ($groups as $audience => $categories) {
+            $audience_label = $audience === 'non_subs' ? 'Non-Subscriber' : 'Subscriber';
+            foreach ($categories as $category => $topics) {
+                foreach ($topics as $topic) {
+                    foreach ($topic->items as $item) {
+                        $answer_text = trim(preg_replace('/\s+/', ' ', strip_tags(html_entity_decode((string) $item->answer, ENT_QUOTES, 'UTF-8'))));
+                        $entries[] = array(
+                            'category' => 'FAQ',
+                            'title' => (string) $item->question,
+                            'description' => $audience_label . ' — ' . $category . ' / ' . $topic->title,
+                            'target' => 'faq-topic-' . (int) $item->topic_id . '-answer-' . (int) $item->id,
+                            'keywords' => trim($audience_label . ' ' . $category . ' ' . $topic->title . ' ' . $answer_text),
+                        );
+                    }
+                }
+            }
+        }
+        return $entries;
     }
 
     public function get_advisories($limit = null)
@@ -141,22 +176,31 @@ class Modern_content_model extends CI_Model
 
         foreach ($rows as $row) {
             $row->details = isset($detail_map[(int) $row->ID]) ? $detail_map[(int) $row->ID] : array();
-            $parts = array();
-            if (trim((string) $row->under_title) !== '') $parts[] = trim(strip_tags((string) $row->under_title));
+            $summary = trim(strip_tags(html_entity_decode((string) $row->under_title, ENT_QUOTES, 'UTF-8')));
+            $detail_parts = array();
             foreach ($row->details as $detail) {
                 $text = trim(strip_tags(html_entity_decode((string) $detail->detail, ENT_QUOTES, 'UTF-8')));
-                if ($text !== '') $parts[] = $text;
+                if ($text !== '') $detail_parts[] = $text;
             }
-            $row->full_detail = trim(implode("\n\n", $parts));
-            $row->public_summary = character_limiter(trim(implode(' ', $parts)), 230);
+            // Learn more displays the dedicated advisory_text body. Older rows
+            // without a detail row retain their subtitle as a safe fallback.
+            $row->full_detail = trim(implode("\n\n", $detail_parts));
+            if ($row->full_detail === '') $row->full_detail = $summary;
+            $row->public_summary = character_limiter($summary !== '' ? $summary : $row->full_detail, 230);
 
-            $haystack = strtolower((string) $row->title . ' ' . (string) $row->under_title . ' ' . $row->full_detail);
-            $service_keywords = array('outage', 'service interruption', 'public notice', 'sun outage', 'maintenance', 'fiberlink@home now available');
-            $row->public_category = 'channel';
-            foreach ($service_keywords as $keyword) {
-                if (strpos($haystack, $keyword) !== false) {
-                    $row->public_category = 'service';
-                    break;
+            $stored_type = isset($row->advisory_type) ? strtolower(trim((string) $row->advisory_type)) : '';
+            if (in_array($stored_type, array('channel', 'service'), true)) {
+                $row->public_category = $stored_type;
+            } else {
+                // Keep legacy records usable if the schema migration has not yet run.
+                $haystack = strtolower((string) $row->title . ' ' . (string) $row->under_title . ' ' . $row->full_detail);
+                $service_keywords = array('outage', 'service interruption', 'public notice', 'sun outage', 'maintenance', 'fiberlink@home now available');
+                $row->public_category = 'channel';
+                foreach ($service_keywords as $keyword) {
+                    if (strpos($haystack, $keyword) !== false) {
+                        $row->public_category = 'service';
+                        break;
+                    }
                 }
             }
         }

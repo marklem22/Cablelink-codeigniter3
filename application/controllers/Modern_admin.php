@@ -383,11 +383,12 @@ class Modern_admin extends CI_Controller
         $id = (int) $this->input->post('id');
         if ($id && !$this->content_admin->career_find($id)) show_404();
         $this->form_validation->set_rules('job_title', 'Job title', 'trim|required|max_length[100]');
+        $this->form_validation->set_rules('vacancies_available', 'Vacancies available', 'trim|required|integer|greater_than_equal_to[1]|less_than_equal_to[999]');
         $this->form_validation->set_rules('location', 'Location', 'trim|required|max_length[100]');
         $this->form_validation->set_rules('department', 'Department', 'trim|required|max_length[100]');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
-            redirect('admin/careers' . ($id ? '?edit=' . $id : ''));
+            $this->redirect_after_post('admin/careers' . ($id ? '?edit=' . $id : ''));
         }
         $gender = $this->input->post('gender');
         if (!in_array($gender, array('Male','Female','Female / Male'), true)) $gender = 'Female / Male';
@@ -396,6 +397,7 @@ class Modern_admin extends CI_Controller
 
         $career_id = $this->content_admin->career_save_full($id, array(
             'job_title' => $this->input->post('job_title', TRUE),
+            'vacancies_available' => (int) $this->input->post('vacancies_available'),
             'location' => $this->input->post('location', TRUE),
             'department' => $this->input->post('department', TRUE),
             'featured' => $this->input->post('featured') ? 1 : 0,
@@ -409,11 +411,11 @@ class Modern_admin extends CI_Controller
 
         if (!$career_id) {
             $this->flash_error('The vacancy could not be saved. Please try again.');
-            redirect('admin/careers' . ($id ? '?edit=' . $id : ''));
+            $this->redirect_after_post('admin/careers' . ($id ? '?edit=' . $id : ''));
         }
 
         $this->flash_success($id ? 'Career updated.' : 'Career added.');
-        redirect('admin/careers');
+        $this->redirect_after_post('admin/careers');
     }
 
     public function career_description_save()
@@ -424,11 +426,11 @@ class Modern_admin extends CI_Controller
         $detail = trim((string) $this->input->post('detail', FALSE));
         if ($detail === '') {
             $this->flash_error('Job description is required.');
-            redirect('admin/careers?edit=' . $career_id);
+            $this->redirect_after_post('admin/careers?edit=' . $career_id);
         }
         $this->content_admin->career_description_save(array('career_id' => $career_id, 'detail' => $detail));
         $this->flash_success('Job description added.');
-        redirect('admin/careers?edit=' . $career_id);
+        $this->redirect_after_post('admin/careers?edit=' . $career_id);
     }
 
     public function career_description_delete($career_id, $id)
@@ -437,7 +439,7 @@ class Modern_admin extends CI_Controller
         if (!$this->content_admin->career_find($career_id)) show_404();
         $this->content_admin->career_description_delete($id, $career_id);
         $this->flash_success('Job description removed.');
-        redirect('admin/careers?edit=' . (int) $career_id);
+        $this->redirect_after_post('admin/careers?edit=' . (int) $career_id);
     }
 
 
@@ -651,7 +653,7 @@ class Modern_admin extends CI_Controller
         $answer = trim((string) $this->input->post('answer', FALSE));
         if ($answer === '') {
             $this->flash_error('Answer is required.');
-            redirect('admin/faq?edit=' . $topic_id . ($id ? '&answer=' . $id : ''));
+            redirect('admin/faq?edit=' . $topic_id . ($id ? '&answer=' . $id : '') . '&tab=answers');
         }
         $this->content_admin->faq_answer_save($id, array(
             'category' => $topic_id,
@@ -661,7 +663,7 @@ class Modern_admin extends CI_Controller
             'date_updated' => date('Y-m-d H:i:s'),
         ));
         $this->flash_success($id ? 'FAQ answer updated.' : 'FAQ answer added.');
-        redirect('admin/faq?edit=' . $topic_id);
+        redirect('admin/faq?edit=' . $topic_id . '&tab=answers');
     }
 
     public function faq_answer_toggle($topic_id, $id)
@@ -671,7 +673,7 @@ class Modern_admin extends CI_Controller
         if (!$item) show_404();
         $this->content_admin->faq_answer_save($id, array('display' => $item->display ? 0 : 1, 'date_updated' => date('Y-m-d H:i:s')));
         $this->flash_success('FAQ answer visibility updated.');
-        redirect('admin/faq?edit=' . (int) $topic_id);
+        redirect('admin/faq?edit=' . (int) $topic_id . '&tab=answers');
     }
 
     public function faq_answer_delete($topic_id, $id)
@@ -680,7 +682,7 @@ class Modern_admin extends CI_Controller
         if (!$this->content_admin->faq_answer_find($id, $topic_id)) show_404();
         $this->content_admin->faq_answer_delete($id, $topic_id);
         $this->flash_success('FAQ answer deleted.');
-        redirect('admin/faq?edit=' . (int) $topic_id);
+        redirect('admin/faq?edit=' . (int) $topic_id . '&tab=answers');
     }
 
     public function advisories()
@@ -875,13 +877,19 @@ class Modern_admin extends CI_Controller
             $this->flash_error(validation_errors(' ', ' '));
             redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page . ($id ? '&edit_channel=' . $id : ''));
         }
+        $navlink = trim((string) $this->input->post('navlink', TRUE));
+        if ($navlink !== '' && !$this->is_safe_http_url($navlink)) {
+            $this->flash_error('Channel website link must be a valid http:// or https:// URL.');
+            redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page . ($id ? '&edit_channel=' . $id : ''));
+        }
         $type = $this->input->post('channel_type');
         if (!in_array($type, array('basic495','basicplus','addons','otherpackage'), true)) $type = 'basic495';
         $this->content_admin->channel_save($id, array(
             'category' => $category,
             'channel_type' => $type,
             'channel_no' => max(0, (int) $this->input->post('channel_no')),
-            'name' => $this->input->post('name', FALSE),
+            'name' => trim(strip_tags((string) $this->input->post('name', FALSE))),
+            'navlink' => $navlink,
             'price' => $this->input->post('price', TRUE),
             'NA_someArea' => $this->input->post('NA_someArea') ? 1 : 0,
             'img' => $this->input->post('img', TRUE),
@@ -1146,9 +1154,16 @@ class Modern_admin extends CI_Controller
 
     public function privacy()
     {
+        $editing = $this->content_admin->cms_page_find('privacy_notice');
+        $content = $editing ? (string)$editing->content : '';
+        if ($editing && isset($editing->title)) {
+            $editing->title = $this->repair_privacy_mojibake((string)$editing->title);
+        }
         $this->render('privacy', array(
-            'page_title' => 'Privacy Notice',
-            'editing' => $this->content_admin->cms_page_find('privacy_notice'),
+            'page_title' => 'Privacy Notice Visual Editor',
+            'editing' => $editing,
+            'privacy_sections' => $this->privacy_sections_from_content($content),
+            'privacy_seal_image' => $this->privacy_seal_from_content($content),
         ));
     }
 
@@ -1158,15 +1173,135 @@ class Modern_admin extends CI_Controller
         $this->form_validation->set_rules('title', 'Page title', 'trim|required|max_length[255]');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
-            redirect('admin/privacy');
+            $this->redirect_after_post('admin/privacy');
         }
-        $this->content_admin->cms_page_save('privacy_notice', array(
-            'title' => trim((string)$this->input->post('title', TRUE)),
-            'content' => (string)$this->input->post('content', FALSE),
+
+        $posted_sections = $this->input->post('sections', FALSE);
+        if (!is_array($posted_sections) || !$posted_sections) {
+            $this->flash_error('Add at least one Privacy Notice section before saving.');
+            $this->redirect_after_post('admin/privacy');
+        }
+
+        $existing_page = $this->content_admin->cms_page_find('privacy_notice');
+        $existing_content = $existing_page ? (string)$existing_page->content : '';
+        $default_seal = 'assets/modern/images/privacypolicy/dpseal_2024.png';
+        $seal_image = $this->privacy_seal_from_content($existing_content);
+        $posted_seal = $this->sanitize_privacy_seal_path((string)$this->input->post('seal_image', TRUE));
+        if ($posted_seal !== '') $seal_image = $posted_seal;
+        if ($this->input->post('seal_image_reset')) $seal_image = $default_seal;
+
+        if (!empty($_FILES['seal_image_file']['name'])) {
+            $uploaded_seal = $this->save_upload(
+                'seal_image_file',
+                'assets/modern/images/privacypolicy/',
+                'jpg|jpeg|png',
+                8000
+            );
+            if ($uploaded_seal === false) {
+                $this->redirect_after_post('admin/privacy');
+            }
+            $seal_image = 'assets/modern/images/privacypolicy/' . $uploaded_seal;
+        }
+
+        $allowed_types = array('intro', 'content', 'contact');
+        $allowed_icons = array('document', 'balance', 'person', 'clipboard', 'shield', 'lock', 'archive', 'mail');
+        $sections = array();
+        $intro_found = false;
+
+        foreach ($posted_sections as $row) {
+            if (!is_array($row)) continue;
+
+            $title = $this->repair_privacy_mojibake(trim(strip_tags(isset($row['title']) ? (string)$row['title'] : '')));
+            if ($title === '') {
+                $this->flash_error('Every Privacy Notice section needs a title.');
+                $this->redirect_after_post('admin/privacy');
+            }
+            if (function_exists('mb_substr')) $title = mb_substr($title, 0, 255, 'UTF-8');
+            else $title = substr($title, 0, 255);
+
+            $type = isset($row['section_type']) ? (string)$row['section_type'] : 'content';
+            if (!in_array($type, $allowed_types, true)) $type = 'content';
+            if ($type === 'intro') {
+                if ($intro_found) $type = 'content';
+                else $intro_found = true;
+            }
+
+            $icon = isset($row['icon']) ? (string)$row['icon'] : 'document';
+            if (!in_array($icon, $allowed_icons, true)) $icon = 'document';
+
+            $content_html = $this->sanitize_privacy_html($this->repair_privacy_mojibake(isset($row['content']) ? (string)$row['content'] : ''));
+            $contact_fields = null;
+
+            if ($type === 'contact') {
+                $fallback_contact = $this->privacy_contact_fields_from_html($content_html);
+                $contact_fields = array(
+                    'corporation_name' => $this->privacy_contact_value(isset($row['contact_name']) ? $row['contact_name'] : $fallback_contact['corporation_name']),
+                    'office_address' => $this->privacy_contact_value(isset($row['contact_address']) ? $row['contact_address'] : $fallback_contact['office_address']),
+                    'contact_number' => $this->privacy_contact_value(isset($row['contact_number']) ? $row['contact_number'] : $fallback_contact['contact_number']),
+                    'dpo_email' => $this->privacy_contact_value(isset($row['contact_email']) ? $row['contact_email'] : $fallback_contact['dpo_email']),
+                    'note' => $this->privacy_contact_value(isset($row['contact_note']) ? $row['contact_note'] : $fallback_contact['note']),
+                );
+
+                // Keep a canonical HTML copy for backwards compatibility, but
+                // store the editable values separately so the field labels can
+                // never be changed by the CMS user.
+                $content_html = $this->privacy_contact_fields_to_html($contact_fields);
+            }
+
+            $section_row = array(
+                'section_type' => $type,
+                'icon' => $icon,
+                'title' => $title,
+                'content' => $content_html,
+                'display' => !empty($row['display']) ? 1 : 0,
+            );
+            if ($contact_fields !== null) $section_row['contact_fields'] = $contact_fields;
+            $sections[] = $section_row;
+        }
+
+        if (!$sections) {
+            $this->flash_error('Add at least one Privacy Notice section before saving.');
+            $this->redirect_after_post('admin/privacy');
+        }
+        if (!$intro_found) $sections[0]['section_type'] = 'intro';
+
+        $content = json_encode(array(
+            'schema' => 'privacy_sections_v1',
+            'seal_image' => $seal_image,
+            'sections' => $sections,
+        ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($content === false) {
+            $this->flash_error('The Privacy Notice content could not be encoded. Please remove unsupported characters and try again.');
+            $this->redirect_after_post('admin/privacy');
+        }
+
+        // Preserve the old one-piece HTML the first time it is converted to
+        // structured JSON. This is only a local rollback copy; future saves use
+        // the normal cms_pages record.
+        if ($existing_page && trim((string)$existing_page->content) !== '') {
+            $existing_decoded = json_decode((string)$existing_page->content, true);
+            $already_structured = is_array($existing_decoded) && isset($existing_decoded['schema']) && $existing_decoded['schema'] === 'privacy_sections_v1';
+            if (!$already_structured) {
+                @file_put_contents(
+                    APPPATH . 'logs/privacy_notice_legacy_backup_' . date('Ymd_His') . '.html',
+                    (string)$existing_page->content,
+                    LOCK_EX
+                );
+            }
+        }
+
+        $saved = $this->content_admin->cms_page_save('privacy_notice', array(
+            'title' => $this->repair_privacy_mojibake(trim((string)$this->input->post('title', TRUE))),
+            'content' => $content,
             'display' => $this->input->post('display') ? 1 : 0,
         ));
+        if (!$saved) {
+            $this->flash_error('The Privacy Notice could not be saved.');
+            $this->redirect_after_post('admin/privacy');
+        }
+
         $this->flash_success('Privacy Notice updated.');
-        redirect('admin/privacy');
+        $this->redirect_after_post('admin/privacy');
     }
 
     public function catalog()
@@ -1253,7 +1388,7 @@ class Modern_admin extends CI_Controller
             'catalog' => array(array('label' => 'Add flyer', 'drawer' => 'flyer-editor', 'icon' => 'plus'), array('label' => 'Add plan', 'drawer' => 'package-editor', 'icon' => 'plus', 'primary' => true)),
             'payment_partners' => array(array('label' => 'Add partner', 'drawer' => 'payment-partner-editor', 'icon' => 'plus', 'primary' => true)),
             'service_areas' => array(array('label' => 'Add service area', 'drawer' => 'service-area-editor', 'icon' => 'plus', 'primary' => true)),
-            'privacy' => array(array('label' => 'Preview', 'url' => site_url('privacy'), 'icon' => 'external', 'target' => '_blank')),
+            'privacy' => array(),
         );
         $data['page_description'] = isset($data['page_description']) ? $data['page_description'] : (isset($descriptions[$page]) ? $descriptions[$page] : 'Manage Cablelink website content.');
         $data['page_actions'] = isset($data['page_actions']) ? $data['page_actions'] : (isset($actions[$page]) ? $actions[$page] : array());
@@ -1353,9 +1488,569 @@ class Modern_admin extends CI_Controller
         return $decoded === false ? '' : $decoded;
     }
 
+    /**
+     * Complete POST/Redirect/GET reliably on legacy CI3/PHP stacks.
+     *
+     * Normal requests use an explicit HTTP 303 Location redirect. If output has
+     * already started somewhere in the legacy application and PHP can no longer
+     * send a Location header, render a tiny browser redirect instead of leaving
+     * the admin on a blank /save response. The fallback also records where PHP
+     * reported that headers were first sent so the underlying legacy output can
+     * be cleaned up later.
+     */
+    private function redirect_after_post($path)
+    {
+        $url = site_url(ltrim((string) $path, '/'));
+        $sent_file = '';
+        $sent_line = 0;
+
+        if (!headers_sent($sent_file, $sent_line)) {
+            redirect($url, 'location', 303);
+        }
+
+        $log_line = date('Y-m-d H:i:s')
+            . ' redirect fallback to ' . $url
+            . ' - headers already sent at ' . $sent_file . ':' . $sent_line
+            . PHP_EOL;
+        @file_put_contents(APPPATH . 'logs/redirect-fallback.log', $log_line, FILE_APPEND | LOCK_EX);
+
+        $escaped_url = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+        echo '<!doctype html><html><head><meta charset="utf-8">'
+            . '<meta http-equiv="refresh" content="0;url=' . $escaped_url . '">'
+            . '<title>Redirecting...</title></head><body>'
+            . '<p>Saving complete. <a href="' . $escaped_url . '">Continue</a></p>'
+            . '<script>window.location.replace(' . json_encode($url) . ');</script>'
+            . '</body></html>';
+        exit;
+    }
+
+    /**
+     * Repairs repeated UTF-8/Latin-1/Windows-1252 mojibake without touching
+     * clean UTF-8 text. This fixes sequences such as a repeatedly encoded
+     * curly apostrophe while preserving normal text like Parañaque.
+     */
+    private function repair_privacy_mojibake($value)
+    {
+        $value = (string)$value;
+        if ($value === '' || $this->privacy_mojibake_score($value) === 0) return $value;
+
+        $best = $value;
+        $best_score = $this->privacy_mojibake_score($best);
+
+        for ($i = 0; $i < 7 && $best_score > 0; $i++) {
+            $candidates = array();
+
+            if (function_exists('mb_convert_encoding') && function_exists('mb_check_encoding')) {
+                foreach (array('ISO-8859-1', 'Windows-1252') as $target) {
+                    $candidate = @mb_convert_encoding($best, $target, 'UTF-8');
+                    if (is_string($candidate) && $candidate !== '' && @mb_check_encoding($candidate, 'UTF-8')) {
+                        $candidates[] = $candidate;
+                    }
+                }
+            }
+
+            if (function_exists('iconv')) {
+                foreach (array('ISO-8859-1', 'Windows-1252') as $target) {
+                    $candidate = @iconv('UTF-8', $target . '//IGNORE', $best);
+                    if (is_string($candidate) && $candidate !== '' && preg_match('//u', $candidate)) {
+                        $candidates[] = $candidate;
+                    }
+                }
+            }
+
+            $improved = false;
+            foreach ($candidates as $candidate) {
+                $score = $this->privacy_mojibake_score($candidate);
+                if ($score < $best_score && strlen($candidate) >= (int)(strlen($best) * 0.45)) {
+                    $best = $candidate;
+                    $best_score = $score;
+                    $improved = true;
+                    break;
+                }
+            }
+            if (!$improved) break;
+        }
+
+        $best = str_replace(
+            array('â€™','â€˜','â€œ','â€','â€“','â€”','â€¦','Â ','Ã±','Ã‘','Ã¡','Ã©','Ã­','Ã³','Ãº','Ã¼','Â'),
+            array('’','‘','“','”','–','—','…',' ','ñ','Ñ','á','é','í','ó','ú','ü',''),
+            $best
+        );
+        return $best;
+    }
+
+    private function privacy_mojibake_score($value)
+    {
+        $value = (string)$value;
+        $score = 0;
+        foreach (array('Ã','Â','â','ð','�') as $marker) {
+            $score += substr_count($value, $marker);
+        }
+        if (preg_match_all('/[\x{0080}-\x{009F}]/u', $value, $matches)) {
+            $score += count($matches[0]);
+        }
+        return $score;
+    }
+
+    private function privacy_seal_from_content($content)
+    {
+        $default = 'assets/modern/images/privacypolicy/dpseal_2024.png';
+        $decoded = json_decode(trim((string)$content), true);
+        if (!is_array($decoded) || !isset($decoded['schema']) || $decoded['schema'] !== 'privacy_sections_v1') {
+            return $default;
+        }
+        $path = isset($decoded['seal_image']) ? $this->sanitize_privacy_seal_path((string)$decoded['seal_image']) : '';
+        return $path !== '' ? $path : $default;
+    }
+
+    private function sanitize_privacy_seal_path($path)
+    {
+        $path = trim(str_replace('\\', '/', (string)$path));
+        $path = ltrim($path, '/');
+        if ($path === '') return '';
+
+        $prefix = 'assets/modern/images/privacypolicy/';
+        if (strpos($path, $prefix) !== 0) return '';
+        if (strpos($path, '..') !== false) return '';
+        if (!preg_match('/\.(?:jpe?g|png)$/i', $path)) return '';
+        return $path;
+    }
+
+    /**
+     * cms_pages.content used to contain one large HTML document. The modern
+     * editor now stores a small JSON document in that same existing column so
+     * clients can add, edit, hide, remove and reorder sections without a new
+     * CMS table. Legacy HTML is converted to editable sections on first load.
+     */
+    private function privacy_sections_from_content($content)
+    {
+        $content = trim((string)$content);
+        if ($content !== '') {
+            $decoded = json_decode($content, true);
+            if (is_array($decoded) && isset($decoded['schema']) && $decoded['schema'] === 'privacy_sections_v1' && isset($decoded['sections']) && is_array($decoded['sections'])) {
+                $out = array();
+                foreach ($decoded['sections'] as $row) {
+                    if (!is_array($row)) continue;
+                    $type = isset($row['section_type']) ? (string)$row['section_type'] : 'content';
+                    $content_html = $this->repair_privacy_mojibake(isset($row['content']) ? (string)$row['content'] : '');
+                    $section = (object) array(
+                        'section_type' => $type,
+                        'icon' => isset($row['icon']) ? (string)$row['icon'] : 'document',
+                        'title' => $this->repair_privacy_mojibake(isset($row['title']) ? (string)$row['title'] : ''),
+                        'content' => $content_html,
+                        'display' => !empty($row['display']) ? 1 : 0,
+                    );
+                    if ($type === 'contact') {
+                        $section->contact_fields = (object) $this->privacy_contact_fields_from_row($row, $content_html);
+                    }
+                    $out[] = $section;
+                }
+                if ($out) return $out;
+            }
+
+            $legacy = $this->privacy_sections_from_legacy_html($content);
+            if ($legacy) {
+                foreach ($legacy as $section) {
+                    if (isset($section->section_type) && (string)$section->section_type === 'contact') {
+                        $section->contact_fields = (object) $this->privacy_contact_fields_from_html(isset($section->content) ? $section->content : '');
+                    }
+                }
+                return $legacy;
+            }
+        }
+
+        return array((object) array(
+            'section_type' => 'intro',
+            'icon' => 'document',
+            'title' => 'Your privacy matters to Cablelink',
+            'content' => '<p>Add the introductory Privacy Notice content here.</p>',
+            'display' => 1,
+        ));
+    }
+
+    private function privacy_sections_from_legacy_html($html)
+    {
+        $html = $this->repair_privacy_mojibake((string)$html);
+        if (trim($html) === '') return array();
+        if (!class_exists('DOMDocument')) return $this->privacy_sections_from_legacy_html_regex($html);
+
+        $previous = libxml_use_internal_errors(true);
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $loaded = $dom->loadHTML('<!doctype html><html><body><div id="privacy-legacy-root">' . (string)$html . '</div></body></html>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$loaded) return array();
+
+        $xpath = new DOMXPath($dom);
+        $sections = array();
+
+        $intro = $xpath->query("//*[contains(concat(' ', normalize-space(@class), ' '), ' privacy-policy--intro ')]")->item(0);
+        if ($intro) {
+            $title_node = $xpath->query('.//h2[1]', $intro)->item(0);
+            $body_node = $xpath->query('.//header/div[1]', $intro)->item(0);
+            if ($body_node) {
+                $remove = array();
+                foreach ($body_node->childNodes as $child) {
+                    if ($child->nodeType !== XML_ELEMENT_NODE) continue;
+                    $tag = strtolower($child->nodeName);
+                    $class = ' ' . trim((string)$child->getAttribute('class')) . ' ';
+                    if ($tag === 'h2' || strpos($class, ' section__tag ') !== false) $remove[] = $child;
+                }
+                foreach ($remove as $node) $body_node->removeChild($node);
+                $sections[] = (object) array(
+                    'section_type' => 'intro',
+                    'icon' => 'document',
+                    'title' => $title_node ? trim((string)$title_node->textContent) : 'Your privacy matters to Cablelink',
+                    'content' => trim($this->privacy_dom_inner_html($body_node)),
+                    'display' => 1,
+                );
+            }
+        }
+
+        $icon_map = array(
+            'privacy-scope' => 'document',
+            'privacy-principles' => 'balance',
+            'privacy-collection' => 'person',
+            'privacy-processing' => 'clipboard',
+            'privacy-rights' => 'shield',
+            'privacy-care' => 'lock',
+            'privacy-security' => 'shield',
+            'privacy-modifications' => 'document',
+            'privacy-retention' => 'archive',
+            'privacy-contact' => 'mail',
+        );
+        $nodes = $xpath->query("//*[contains(concat(' ', normalize-space(@class), ' '), ' privacy-policy--details ')]//section");
+        foreach ($nodes as $section_node) {
+            $title_node = $xpath->query('.//h2[1]', $section_node)->item(0);
+            if (!$title_node) continue;
+            $title = trim((string)$title_node->textContent);
+            $aria = trim((string)$section_node->getAttribute('aria-labelledby'));
+            $class = ' ' . trim((string)$section_node->getAttribute('class')) . ' ';
+            $type = strpos($class, ' privacy-policy__contact ') !== false ? 'contact' : 'content';
+            $icon = isset($icon_map[$aria]) ? $icon_map[$aria] : ($type === 'contact' ? 'mail' : 'document');
+
+            $icon_nodes = $xpath->query(".//*[contains(concat(' ', normalize-space(@class), ' '), ' privacy-policy__topic-icon ')]", $section_node);
+            $remove = array();
+            foreach ($icon_nodes as $icon_node) $remove[] = $icon_node;
+            $remove[] = $title_node;
+            foreach ($remove as $node) {
+                if ($node && $node->parentNode) $node->parentNode->removeChild($node);
+            }
+
+            $sections[] = (object) array(
+                'section_type' => $type,
+                'icon' => $icon,
+                'title' => $title,
+                'content' => trim($this->privacy_dom_inner_html($section_node)),
+                'display' => 1,
+            );
+        }
+
+        return $sections ? $sections : $this->privacy_sections_from_legacy_html_regex($html);
+    }
+
+    private function privacy_sections_from_legacy_html_regex($html)
+    {
+        $html = $this->repair_privacy_mojibake((string)$html);
+        $sections = array();
+
+        if (preg_match('#<article[^>]*class=["\'][^"\']*privacy-policy--intro[^"\']*["\'][^>]*>(.*?)</article>#is', $html, $intro_match)) {
+            $intro_html = $intro_match[1];
+            $title = 'Your privacy matters to Cablelink';
+            if (preg_match('#<h2[^>]*>(.*?)</h2>#is', $intro_html, $title_match)) {
+                $title = trim(html_entity_decode(strip_tags($title_match[1]), ENT_QUOTES, 'UTF-8'));
+            }
+            $content = '';
+            if (preg_match('#<header[^>]*>\s*<div[^>]*>(.*?)</div>\s*<figure#is', $intro_html, $content_match)) {
+                $content = $content_match[1];
+                $content = preg_replace('#<span[^>]*class=["\'][^"\']*section__tag[^"\']*["\'][^>]*>.*?</span>#is', '', $content);
+                $content = preg_replace('#<h2[^>]*>.*?</h2>#is', '', $content, 1);
+            }
+            $sections[] = (object) array(
+                'section_type' => 'intro', 'icon' => 'document', 'title' => $title,
+                'content' => trim($content), 'display' => 1,
+            );
+        }
+
+        $icon_map = array(
+            'privacy-scope' => 'document', 'privacy-principles' => 'balance',
+            'privacy-collection' => 'person', 'privacy-processing' => 'clipboard',
+            'privacy-rights' => 'shield', 'privacy-care' => 'lock',
+            'privacy-security' => 'shield', 'privacy-modifications' => 'document',
+            'privacy-retention' => 'archive', 'privacy-contact' => 'mail',
+        );
+
+        if (preg_match('#<article[^>]*class=["\'][^"\']*privacy-policy--details[^"\']*["\'][^>]*>(.*?)</article>#is', $html, $details_match)) {
+            if (preg_match_all('#<section\b([^>]*)>(.*?)</section>#is', $details_match[1], $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $match) {
+                    $attrs = $match[1];
+                    $body = $match[2];
+                    if (!preg_match('#<h2[^>]*>(.*?)</h2>#is', $body, $title_match)) continue;
+                    $title = trim(html_entity_decode(strip_tags($title_match[1]), ENT_QUOTES, 'UTF-8'));
+                    $aria = '';
+                    if (preg_match('/aria-labelledby\s*=\s*(["\'])(.*?)\1/i', $attrs, $aria_match)) $aria = trim($aria_match[2]);
+                    $type = preg_match('/class\s*=\s*(["\'])[^"\']*privacy-policy__contact[^"\']*\1/i', $attrs) ? 'contact' : 'content';
+                    $icon = isset($icon_map[$aria]) ? $icon_map[$aria] : ($type === 'contact' ? 'mail' : 'document');
+                    $body = preg_replace('#<span[^>]*class=["\'][^"\']*privacy-policy__topic-icon[^"\']*["\'][^>]*>.*?</span>#is', '', $body, 1);
+                    $body = preg_replace('#<h2[^>]*>.*?</h2>#is', '', $body, 1);
+                    $sections[] = (object) array(
+                        'section_type' => $type, 'icon' => $icon, 'title' => $title,
+                        'content' => trim($body), 'display' => 1,
+                    );
+                }
+            }
+        }
+
+        return $sections;
+    }
+
+    private function privacy_dom_inner_html($node)
+    {
+        if (!$node || !$node->ownerDocument) return '';
+        $html = '';
+        foreach ($node->childNodes as $child) $html .= $node->ownerDocument->saveHTML($child);
+        return $html;
+    }
+
+    private function privacy_contact_value($value)
+    {
+        $value = html_entity_decode(strip_tags((string)$value), ENT_QUOTES, 'UTF-8');
+        $value = $this->repair_privacy_mojibake($value);
+        $value = preg_replace('/[\r\n\t]+/u', ' ', $value);
+        $value = preg_replace('/\s{2,}/u', ' ', $value);
+        $value = trim($value);
+        if (function_exists('mb_substr')) return mb_substr($value, 0, 1000, 'UTF-8');
+        return substr($value, 0, 1000);
+    }
+
+    private function privacy_contact_fields_from_row($row, $content_html = '')
+    {
+        $parsed = $this->privacy_contact_fields_from_html($content_html);
+        if (isset($row['contact_fields']) && is_array($row['contact_fields'])) {
+            $stored = $row['contact_fields'];
+            foreach (array('corporation_name','office_address','contact_number','dpo_email','note') as $key) {
+                if (isset($stored[$key]) && trim((string)$stored[$key]) !== '') {
+                    $parsed[$key] = $this->privacy_contact_value($stored[$key]);
+                }
+            }
+        }
+        return $parsed;
+    }
+
+    private function privacy_contact_fields_from_html($html)
+    {
+        $fields = array(
+            'corporation_name' => '',
+            'office_address' => '',
+            'contact_number' => '',
+            'dpo_email' => '',
+            'note' => '',
+        );
+        $html = $this->repair_privacy_mojibake((string)$html);
+
+        if ($html !== '' && class_exists('DOMDocument')) {
+            $previous = libxml_use_internal_errors(true);
+            $dom = new DOMDocument('1.0', 'UTF-8');
+            $loaded = $dom->loadHTML('<!doctype html><html><body><div id="privacy-contact-parser">' . $html . '</div></body></html>');
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+            if ($loaded) {
+                $xpath = new DOMXPath($dom);
+                $dds = $xpath->query('//*[@id="privacy-contact-parser"]//dd');
+                if ($dds && $dds->length) {
+                    $keys = array('corporation_name','office_address','contact_number','dpo_email');
+                    foreach ($keys as $i => $key) {
+                        if ($dds->item($i)) $fields[$key] = $this->privacy_contact_value($dds->item($i)->textContent);
+                    }
+                }
+                $note = $xpath->query('//*[@id="privacy-contact-parser"]//*[contains(concat(" ", normalize-space(@class), " "), " privacy-policy__effective-date ")]')->item(0);
+                if ($note) {
+                    $note_html = $this->privacy_dom_inner_html($note);
+                    $note_html = preg_replace('#<br\s*/?>#i', "\n", $note_html);
+                    $fields['note'] = $this->privacy_contact_value($note_html);
+                }
+            }
+        }
+
+        // Recover values from content that was previously flattened by a
+        // contenteditable browser session before the fixed-field editor existed.
+        if ($fields['corporation_name'] === '' || $fields['office_address'] === '' || $fields['contact_number'] === '' || $fields['dpo_email'] === '') {
+            $plain = preg_replace('#<(?:br\s*/?|/p|/div|/dd|/dt|/li)>#i', "\n", $html);
+            $plain = html_entity_decode(strip_tags($plain), ENT_QUOTES, 'UTF-8');
+            $plain = $this->repair_privacy_mojibake($plain);
+            $lines = preg_split('/\r\n|\r|\n/', $plain);
+            $clean = array();
+            foreach ($lines as $line) {
+                $line = trim(preg_replace('/\s{2,}/u', ' ', $line));
+                if ($line !== '') $clean[] = $line;
+            }
+            $matchers = array(
+                'corporation_name' => array('Corporation', 'Name'),
+                'office_address' => array('Corporation', 'Office Address'),
+                'contact_number' => array('Corporation', 'Contact Number'),
+                'dpo_email' => array('DPO', 'Email Address'),
+            );
+            foreach ($matchers as $key => $parts) {
+                if ($fields[$key] !== '') continue;
+                foreach ($clean as $i => $line) {
+                    $matched = true;
+                    foreach ($parts as $part) {
+                        if (stripos($line, $part) === false) { $matched = false; break; }
+                    }
+                    if (!$matched) continue;
+                    $last = end($parts);
+                    $pos = stripos($line, $last);
+                    $tail = $pos === false ? '' : trim(substr($line, $pos + strlen($last)), " :-\t");
+                    if ($tail === '' && isset($clean[$i + 1])) $tail = $clean[$i + 1];
+                    $fields[$key] = $this->privacy_contact_value($tail);
+                    break;
+                }
+            }
+            if ($fields['note'] === '') {
+                $note_lines = array();
+                foreach ($clean as $line) {
+                    if (stripos($line, 'This Privacy Policy is effective') !== false || stripos($line, 'Revised on') !== false) $note_lines[] = $line;
+                }
+                if ($note_lines) $fields['note'] = $this->privacy_contact_value(implode(' ', $note_lines));
+            }
+        }
+
+        // Existing Cablelink defaults are used only when a legacy value cannot
+        // be recovered. They remain editable values; the labels stay fixed.
+        if ($fields['corporation_name'] === '') $fields['corporation_name'] = 'Cable Link & Holdings Corporation';
+        if ($fields['office_address'] === '') $fields['office_address'] = '8210 Dr. A. Santos Ave. San Isidro Parañaque City';
+        if ($fields['contact_number'] === '') $fields['contact_number'] = '8825 6789';
+        if ($fields['dpo_email'] === '') $fields['dpo_email'] = 'clhc_dpo@cablelink.com.ph';
+        if ($fields['note'] === '') $fields['note'] = 'This Privacy Policy is effective on November 2, 2019. Revised on July 2024.';
+        return $fields;
+    }
+
+    private function privacy_contact_fields_to_html($fields)
+    {
+        $fields = is_array($fields) ? $fields : array();
+        $name = htmlspecialchars(isset($fields['corporation_name']) ? $fields['corporation_name'] : '', ENT_QUOTES, 'UTF-8');
+        $address = htmlspecialchars(isset($fields['office_address']) ? $fields['office_address'] : '', ENT_QUOTES, 'UTF-8');
+        $number = htmlspecialchars(isset($fields['contact_number']) ? $fields['contact_number'] : '', ENT_QUOTES, 'UTF-8');
+        $email_raw = isset($fields['dpo_email']) ? trim((string)$fields['dpo_email']) : '';
+        $email = htmlspecialchars($email_raw, ENT_QUOTES, 'UTF-8');
+        $note_raw = isset($fields['note']) ? trim((string)$fields['note']) : '';
+        $note = nl2br(htmlspecialchars($note_raw, ENT_QUOTES, 'UTF-8'), false);
+        $email_html = filter_var($email_raw, FILTER_VALIDATE_EMAIL)
+            ? '<a href="mailto:' . $email . '">' . $email . '</a>'
+            : $email;
+
+        $html = '<dl>'
+            . '<div><dt>Corporation\'s Name</dt><dd>' . $name . '</dd></div>'
+            . '<div><dt>Corporation\'s Office Address</dt><dd>' . $address . '</dd></div>'
+            . '<div><dt>Corporation\'s Contact Number</dt><dd>' . $number . '</dd></div>'
+            . '<div><dt>DPO Email Address</dt><dd>' . $email_html . '</dd></div>'
+            . '</dl>';
+        if ($note !== '') $html .= '<p class="privacy-policy__effective-date">' . $note . '</p>';
+        return $html;
+    }
+
+    /**
+     * Allow only the small subset of rich text required by the legal page.
+     * Structural website classes, scripts, inline styles and event handlers
+     * remain controlled by the CI3 view rather than client-entered content.
+     */
+    private function sanitize_privacy_html($html)
+    {
+        $html = trim((string)$html);
+        if ($html === '') return '';
+
+        $allowed_tags = '<p><br><strong><b><em><i><u><ul><ol><li><h3><h4><a><dl><dt><dd><div>';
+        if (!class_exists('DOMDocument')) {
+            $html = preg_replace('#<(script|style)[^>]*>.*?</\1>#is', '', $html);
+            $html = strip_tags($html, $allowed_tags);
+            $html = preg_replace('/\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+            $html = preg_replace('/\s+style\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+            $html = preg_replace('/href\s*=\s*(["\'])\s*(?:javascript|data):.*?\1/i', 'href="#"', $html);
+            return trim($html);
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $wrapper_id = 'privacy-richtext-root';
+        $loaded = $dom->loadHTML('<!doctype html><html><body><div id="' . $wrapper_id . '">' . $html . '</div></body></html>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$loaded) return trim(strip_tags($html, $allowed_tags));
+
+        $root = $dom->getElementById($wrapper_id);
+        if (!$root) return trim(strip_tags($html, $allowed_tags));
+        $this->sanitize_privacy_dom_children($root);
+
+        $clean = '';
+        foreach ($root->childNodes as $child) $clean .= $dom->saveHTML($child);
+        return trim($clean);
+    }
+
+    private function sanitize_privacy_dom_children($parent)
+    {
+        $allowed = array('p','br','strong','b','em','i','u','ul','ol','li','h3','h4','a','dl','dt','dd','div');
+        $children = array();
+        foreach ($parent->childNodes as $child) $children[] = $child;
+
+        foreach ($children as $child) {
+            if ($child->nodeType === XML_COMMENT_NODE) {
+                $parent->removeChild($child);
+                continue;
+            }
+            if ($child->nodeType !== XML_ELEMENT_NODE) continue;
+
+            $tag = strtolower($child->nodeName);
+            if (!in_array($tag, $allowed, true)) {
+                $this->sanitize_privacy_dom_children($child);
+                while ($child->firstChild) $parent->insertBefore($child->firstChild, $child);
+                $parent->removeChild($child);
+                continue;
+            }
+
+            $attrs = array();
+            if ($child->hasAttributes()) {
+                foreach ($child->attributes as $attr) $attrs[] = $attr->name;
+            }
+            foreach ($attrs as $attr_name) {
+                $keep = false;
+                if ($tag === 'a' && in_array(strtolower($attr_name), array('href','target','rel'), true)) $keep = true;
+                if (in_array($tag, array('p','ul','ol'), true) && strtolower($attr_name) === 'class') $keep = true;
+                if (!$keep) $child->removeAttribute($attr_name);
+            }
+
+            if ($tag === 'a') {
+                $href = trim((string)$child->getAttribute('href'));
+                if ($href !== '' && preg_match('/^(?:javascript|data):/i', $href)) $child->removeAttribute('href');
+                $target = (string)$child->getAttribute('target');
+                if ($target !== '' && $target !== '_blank') $child->removeAttribute('target');
+                if ($child->getAttribute('target') === '_blank') $child->setAttribute('rel', 'noopener noreferrer');
+            }
+
+            if ($child->hasAttribute('class')) {
+                $classes = preg_split('/\s+/', trim((string)$child->getAttribute('class')));
+                $safe = array();
+                foreach ($classes as $class) {
+                    if (in_array($class, array('privacy-policy__list','privacy-policy__list--lettered','privacy-policy__effective-date'), true)) $safe[] = $class;
+                }
+                if ($safe) $child->setAttribute('class', implode(' ', array_unique($safe)));
+                else $child->removeAttribute('class');
+            }
+
+            $this->sanitize_privacy_dom_children($child);
+        }
+    }
+
     private function require_post()
     {
         if (strtoupper($this->input->method(TRUE)) !== 'POST') show_404();
+    }
+
+    private function is_safe_http_url($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '' || filter_var($value, FILTER_VALIDATE_URL) === false) return false;
+        $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+        return in_array($scheme, array('http', 'https'), true);
     }
 
     private function save_upload($field, $relative_directory, $allowed_types, $max_size_kb, $old_filename = '')

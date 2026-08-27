@@ -71,16 +71,62 @@
     if (!document.querySelector('[data-admin-drawer].is-open')) body.classList.remove('ma-drawer-open');
   }
 
-  document.querySelectorAll('[data-admin-drawer-open]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      openDrawer(button.getAttribute('data-admin-drawer-open'));
-    });
-  });
+  // Delegation keeps modal controls functional when an editor is loaded in
+  // place after the initial page render.
+  document.addEventListener('click', function (event) {
+    var faqAnswerAddButton = event.target.closest('[data-faq-answer-add]');
+    if (faqAnswerAddButton) {
+      var answerEntryDrawer = document.getElementById('faq-answer-entry-editor');
+      var answerEntryForm = answerEntryDrawer ? answerEntryDrawer.querySelector('[data-faq-answer-entry-form]') : null;
+      if (answerEntryDrawer && answerEntryForm) {
+        answerEntryForm.reset();
+        var answerId = answerEntryForm.querySelector('input[name="id"]');
+        var question = answerEntryForm.querySelector('[name="question"]');
+        var answer = answerEntryForm.querySelector('[name="answer"]');
+        var visibility = answerEntryForm.querySelector('input[name="display"]');
+        var submit = answerEntryForm.querySelector('[data-faq-answer-entry-submit]');
+        var heading = answerEntryDrawer.querySelector('.ma-modal-head h2');
+        if (answerId) answerId.value = '0';
+        if (question) question.value = '';
+        if (answer) answer.value = '';
+        if (visibility) visibility.checked = true;
+        if (submit) submit.textContent = 'Add entry';
+        if (heading) heading.textContent = 'Add entry';
+        openDrawer(answerEntryDrawer);
+      }
+      return;
+    }
 
-  document.querySelectorAll('[data-admin-drawer-close]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      closeDrawer(button.closest('[data-admin-drawer]'));
-    });
+    var applicationViewButton = event.target.closest('[data-application-view]');
+    if (applicationViewButton) {
+      var detailTemplate = document.getElementById(applicationViewButton.getAttribute('data-application-view'));
+      var applicationViewer = document.getElementById('application-viewer');
+      var viewerBody = applicationViewer ? applicationViewer.querySelector('[data-application-viewer-body]') : null;
+      if (detailTemplate && detailTemplate.content && viewerBody) {
+        viewerBody.replaceChildren(detailTemplate.content.cloneNode(true));
+        openDrawer(applicationViewer);
+      }
+      return;
+    }
+
+    var switchButton = event.target.closest('[data-admin-drawer-switch]');
+    if (switchButton) {
+      var currentDrawer = switchButton.closest('[data-admin-drawer]');
+      var targetDrawer = getDrawer(switchButton.getAttribute('data-admin-drawer-switch'));
+      if (!targetDrawer || targetDrawer === currentDrawer) return;
+      if (currentDrawer) closeDrawer(currentDrawer);
+      openDrawer(targetDrawer);
+      return;
+    }
+
+    var openButton = event.target.closest('[data-admin-drawer-open]');
+    if (openButton) {
+      openDrawer(openButton.getAttribute('data-admin-drawer-open'));
+      return;
+    }
+
+    var closeButton = event.target.closest('[data-admin-drawer-close]');
+    if (closeButton) closeDrawer(closeButton.closest('[data-admin-drawer]'));
   });
 
   document.querySelectorAll('[data-admin-drawer-open-default]').forEach(function (drawer) {
@@ -89,22 +135,236 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
-      var open = document.querySelector('[data-admin-drawer].is-open');
+      var openDrawers = document.querySelectorAll('[data-admin-drawer].is-open');
+      var open = openDrawers.length ? openDrawers[openDrawers.length - 1] : null;
       if (open) closeDrawer(open);
       closeMobileSidebar();
     }
   });
 
-  document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-    form.addEventListener('submit', function (event) {
-      var message = form.getAttribute('data-confirm') || 'Are you sure?';
-      if (!window.confirm(message)) event.preventDefault();
-    });
+  document.addEventListener('submit', function (event) {
+    var form = event.target.closest('form[data-confirm]');
+    if (!form) return;
+    var message = form.getAttribute('data-confirm') || 'Are you sure?';
+    if (!window.confirm(message)) event.preventDefault();
   });
 
-  document.querySelectorAll('[data-admin-auto-submit]').forEach(function (control) {
-    control.addEventListener('change', function () {
-      if (control.form) control.form.submit();
+  document.addEventListener('change', function (event) {
+    var control = event.target.closest('[data-admin-auto-submit]');
+    if (control && control.form) control.form.submit();
+  });
+
+  // Live database filters. The full toolbar remains a standard GET form as a
+  // no-JavaScript fallback, while supported browsers update its panel in place.
+  var liveFilterTimer = null;
+  var liveFilterRequests = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function isLiveFilterForm(form) {
+    return form && form.matches('form.ma-toolbar') &&
+      String(form.getAttribute('method') || 'get').toLowerCase() === 'get';
+  }
+
+  function liveFilterUrl(form) {
+    var url = new URL(form.getAttribute('action') || window.location.href, window.location.href);
+    url.search = '';
+    new FormData(form).forEach(function (value, key) {
+      if (String(value) !== '') url.searchParams.append(key, value);
+    });
+    return url;
+  }
+
+  function updateFilterPanel(form, requestedUrl) {
+    var currentPanel = form.closest('.ma-panel');
+    if (!currentPanel || !window.fetch || !window.DOMParser) {
+      window.location.assign(requestedUrl.toString());
+      return;
+    }
+
+    var toolbars = Array.prototype.slice.call(document.querySelectorAll('form.ma-toolbar'));
+    var toolbarIndex = toolbars.indexOf(form);
+    var activeField = document.activeElement;
+    var activeName = activeField && activeField.form === form ? activeField.name : '';
+
+    if (liveFilterRequests) {
+      var previousRequest = liveFilterRequests.get(currentPanel);
+      if (previousRequest) previousRequest.abort();
+    }
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    if (liveFilterRequests && controller) liveFilterRequests.set(currentPanel, controller);
+
+    currentPanel.classList.add('is-filtering');
+    currentPanel.setAttribute('aria-busy', 'true');
+
+    fetch(requestedUrl.toString(), {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      signal: controller ? controller.signal : undefined
+    }).then(function (response) {
+      if (!response.ok) throw new Error('Filter request failed');
+      return response.text();
+    }).then(function (html) {
+      var nextDocument = new DOMParser().parseFromString(html, 'text/html');
+      var nextToolbars = nextDocument.querySelectorAll('form.ma-toolbar');
+      var nextForm = toolbarIndex >= 0 ? nextToolbars[toolbarIndex] : null;
+      var nextPanel = nextForm ? nextForm.closest('.ma-panel') : null;
+      if (!nextPanel) throw new Error('Filtered panel was not found');
+
+      currentPanel.innerHTML = nextPanel.innerHTML;
+      currentPanel.classList.remove('is-filtering');
+      currentPanel.removeAttribute('aria-busy');
+      window.history.replaceState({}, '', requestedUrl.toString());
+
+      if (activeName) {
+        var replacement = Array.prototype.slice.call(currentPanel.querySelectorAll('[name]')).find(function (field) {
+          return field.name === activeName;
+        });
+        if (replacement) {
+          replacement.focus({ preventScroll: true });
+          if (typeof replacement.setSelectionRange === 'function') {
+            var end = replacement.value.length;
+            replacement.setSelectionRange(end, end);
+          }
+        }
+      }
+    }).catch(function (error) {
+      if (error && error.name === 'AbortError') return;
+      window.location.assign(requestedUrl.toString());
+    });
+  }
+
+  function runLiveFilter(form, requestedUrl) {
+    if (!isLiveFilterForm(form)) return;
+    window.clearTimeout(liveFilterTimer);
+    updateFilterPanel(form, requestedUrl || liveFilterUrl(form));
+  }
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target.closest('form.ma-toolbar');
+    if (!isLiveFilterForm(form)) return;
+    event.preventDefault();
+    runLiveFilter(form);
+  });
+
+  document.addEventListener('change', function (event) {
+    var control = event.target;
+    var form = control.form;
+    if (!isLiveFilterForm(form) || !control.matches('select')) return;
+    runLiveFilter(form);
+  });
+
+  document.addEventListener('input', function (event) {
+    var control = event.target;
+    var form = control.form;
+    if (!isLiveFilterForm(form) || !control.matches('input[type="search"]')) return;
+    window.clearTimeout(liveFilterTimer);
+    liveFilterTimer = window.setTimeout(function () { runLiveFilter(form); }, 320);
+  });
+
+  document.addEventListener('click', function (event) {
+    var clearLink = event.target.closest('.ma-toolbar-actions a[href]');
+    var form = clearLink ? clearLink.closest('form.ma-toolbar') : null;
+    if (!isLiveFilterForm(form)) return;
+    event.preventDefault();
+    runLiveFilter(form, new URL(clearLink.href, window.location.href));
+  });
+
+  // Load record editors into their existing modal containers instead of
+  // navigating the entire admin page to a query-string URL.
+  var editorCache = new Map();
+  var editorCacheLifetime = 30000;
+
+  function editorUrl(link) {
+    if (!link || !link.matches('a[href]')) return null;
+    var url;
+    try { url = new URL(link.href, window.location.href); } catch (error) { return null; }
+    if (url.origin !== window.location.origin || url.pathname.indexOf('/admin/') === -1) return null;
+
+    var opensEditor = false;
+    url.searchParams.forEach(function (value, key) {
+      if (key === 'edit' || key.indexOf('edit_') === 0 || key === 'answer' || key === 'subareas') {
+        opensEditor = value !== '';
+      }
+    });
+    return opensEditor ? url : null;
+  }
+
+  function requestEditor(url) {
+    var key = url.toString();
+    var cached = editorCache.get(key);
+    if (cached && cached.expires > Date.now()) return cached.promise;
+
+    var request = fetch(key, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (response) {
+      if (!response.ok) throw new Error('Editor request failed');
+      return response.text();
+    }).catch(function (error) {
+      editorCache.delete(key);
+      throw error;
+    });
+
+    editorCache.set(key, { promise: request, expires: Date.now() + editorCacheLifetime });
+    return request;
+  }
+
+  function installEditor(html) {
+    var nextDocument = new DOMParser().parseFromString(html, 'text/html');
+    var defaultDrawerIds = Array.prototype.slice.call(nextDocument.querySelectorAll('[data-admin-drawer-open-default]')).map(function (drawer) { return drawer.id; });
+    var nextDrawers = Array.prototype.slice.call(nextDocument.querySelectorAll('[data-admin-drawer]'));
+    if (!defaultDrawerIds.length || !nextDrawers.length) return false;
+
+    document.querySelectorAll('[data-admin-drawer].is-open').forEach(closeDrawer);
+    nextDrawers.forEach(function (nextDrawer) {
+      var importedDrawer = document.importNode(nextDrawer, true);
+      var currentDrawer = importedDrawer.id ? document.getElementById(importedDrawer.id) : null;
+      if (currentDrawer) currentDrawer.replaceWith(importedDrawer);
+      else document.body.appendChild(importedDrawer);
+      if (typeof window.CablelinkAdminSetupTabs === 'function') {
+        importedDrawer.querySelectorAll('[data-admin-tabs], [data-career-tabs]').forEach(window.CablelinkAdminSetupTabs);
+      }
+    });
+
+    var opened = false;
+    defaultDrawerIds.forEach(function (drawerId) {
+      var drawerToOpen = document.getElementById(drawerId);
+      if (drawerToOpen) {
+        openDrawer(drawerToOpen);
+        opened = true;
+      }
+    });
+    return opened;
+  }
+
+  function preloadEditorLink(link) {
+    var url = editorUrl(link);
+    if (url && window.fetch && window.DOMParser) requestEditor(url).catch(function () {});
+  }
+
+  document.addEventListener('pointerover', function (event) {
+    preloadEditorLink(event.target.closest('a[href]'));
+  });
+
+  document.addEventListener('focusin', function (event) {
+    preloadEditorLink(event.target.closest('a[href]'));
+  });
+
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[href]');
+    var url = editorUrl(link);
+    if (!url || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!window.fetch || !window.DOMParser) return;
+
+    event.preventDefault();
+    link.classList.add('is-loading');
+    link.setAttribute('aria-busy', 'true');
+    requestEditor(url).then(function (html) {
+      if (!installEditor(html)) window.location.assign(url.toString());
+    }).catch(function () {
+      window.location.assign(url.toString());
+    }).finally(function () {
+      link.classList.remove('is-loading');
+      link.removeAttribute('aria-busy');
     });
   });
 
@@ -176,26 +436,34 @@
   });
 })();
 
-/* Careers vacancy editor tabs. */
+/* Reusable tabs for longer admin editors, including Careers. */
 (function () {
   'use strict';
 
   function setupTabs(root) {
-    var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-career-tab]'));
-    var panels = Array.prototype.slice.call(root.querySelectorAll('[data-career-panel]'));
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-admin-tab], [data-career-tab]'));
+    var panels = Array.prototype.slice.call(root.querySelectorAll('[data-admin-panel], [data-career-panel]'));
     if (!tabs.length || !panels.length) return;
+
+    function tabName(tab) {
+      return tab.getAttribute('data-admin-tab') || tab.getAttribute('data-career-tab');
+    }
+
+    function panelName(panel) {
+      return panel.getAttribute('data-admin-panel') || panel.getAttribute('data-career-panel');
+    }
 
     function activate(name, moveFocus) {
       var selectedTab = null;
       tabs.forEach(function (tab) {
-        var active = tab.getAttribute('data-career-tab') === name;
+        var active = tabName(tab) === name;
         tab.classList.toggle('is-active', active);
         tab.setAttribute('aria-selected', active ? 'true' : 'false');
         tab.tabIndex = active ? 0 : -1;
         if (active) selectedTab = tab;
       });
       panels.forEach(function (panel) {
-        var active = panel.getAttribute('data-career-panel') === name;
+        var active = panelName(panel) === name;
         panel.hidden = !active;
         panel.classList.toggle('is-active', active);
       });
@@ -204,7 +472,7 @@
 
     tabs.forEach(function (tab, index) {
       tab.addEventListener('click', function () {
-        activate(tab.getAttribute('data-career-tab'), false);
+        activate(tabName(tab), false);
       });
 
       tab.addEventListener('keydown', function (event) {
@@ -215,7 +483,7 @@
         if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
         if (event.key === 'Home') next = 0;
         if (event.key === 'End') next = tabs.length - 1;
-        activate(tabs[next].getAttribute('data-career-tab'), true);
+        activate(tabName(tabs[next]), true);
       });
     });
 
@@ -223,9 +491,9 @@
     var form = root.closest('form');
     if (form) {
       form.addEventListener('invalid', function (event) {
-        var panel = event.target.closest('[data-career-panel]');
+        var panel = event.target.closest('[data-admin-panel], [data-career-panel]');
         if (panel && panel.hidden) {
-          activate(panel.getAttribute('data-career-panel'), false);
+          activate(panelName(panel), false);
           window.requestAnimationFrame(function () {
             if (typeof event.target.focus === 'function') event.target.focus({ preventScroll: true });
           });
@@ -233,8 +501,9 @@
       }, true);
     }
 
-    activate((tabs.find(function (tab) { return tab.classList.contains('is-active'); }) || tabs[0]).getAttribute('data-career-tab'), false);
+    activate(tabName(tabs.find(function (tab) { return tab.classList.contains('is-active'); }) || tabs[0]), false);
   }
 
-  document.querySelectorAll('[data-career-tabs]').forEach(setupTabs);
+  window.CablelinkAdminSetupTabs = setupTabs;
+  document.querySelectorAll('[data-admin-tabs], [data-career-tabs]').forEach(setupTabs);
 })();

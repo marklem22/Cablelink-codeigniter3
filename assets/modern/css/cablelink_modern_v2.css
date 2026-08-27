@@ -676,6 +676,13 @@
       z-index: 1;
     }
 
+    .promo-section .section__header,
+    .promo-section .fan-controls,
+    .promo-section .promo-cta {
+      position: relative;
+      z-index: 20;
+    }
+
     .section__header {
       text-align: center;
       max-width: 580px;

@@ -12,15 +12,9 @@ $status_filter = isset($status_filter) ? $status_filter : '';
     <div class="ma-toolbar-actions"><button class="ma-btn" type="submit">Filter</button><?php if ($search !== '' || $status_filter !== ''): ?><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/tvc'); ?>">Clear</a><?php endif; ?></div>
   </form>
   <?php if (!$items): ?><p class="ma-empty">No TVC records match this view.</p><?php else: ?>
-  <div class="ma-list">
-    <?php foreach ($items as $item): ?>
-    <article class="ma-media-row">
-      <div class="ma-video-thumb ma-video-placeholder" aria-hidden="true"><span>MP4</span></div>
-      <div class="ma-media-copy"><div class="ma-row-title"><strong><?php echo html_escape(ucwords(preg_replace('/[_-]+/', ' ', pathinfo($item->Path, PATHINFO_FILENAME)))); ?></strong><span class="ma-status <?php echo $item->display ? 'on' : 'off'; ?>"><?php echo $item->display ? 'Published' : 'Hidden'; ?></span></div><p><?php echo html_escape($item->Path); ?></p><small><?php echo !empty($item->Date) ? html_escape($item->Date) : ''; ?></small></div>
-      <div class="ma-row-actions"><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/tvc') . '?edit=' . (int)$item->ID; ?>">Replace</a><form method="post" action="<?php echo site_url('admin/tvc/toggle/' . (int)$item->ID); ?>"><button class="ma-btn ma-btn-small ma-btn-ghost" type="submit"><?php echo $item->display ? 'Hide' : 'Publish'; ?></button></form></div>
-    </article>
-    <?php endforeach; ?>
-  </div>
+  <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Type</th><th>Commercial</th><th>Video file</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    <?php foreach ($items as $item): ?><tr><td><div class="ma-video-thumb ma-video-placeholder" aria-hidden="true"><span>MP4</span></div></td><td><strong><?php echo html_escape(ucwords(preg_replace('/[_-]+/', ' ', pathinfo($item->Path, PATHINFO_FILENAME)))); ?></strong></td><td><?php echo html_escape($item->Path); ?></td><td><?php echo !empty($item->Date) ? html_escape($item->Date) : '&mdash;'; ?></td><td><span class="ma-status <?php echo $item->display ? 'on' : 'off'; ?>"><?php echo $item->display ? 'Published' : 'Hidden'; ?></span></td><td><div class="ma-row-actions"><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/tvc') . '?edit=' . (int)$item->ID; ?>">Replace</a><form method="post" action="<?php echo site_url('admin/tvc/toggle/' . (int)$item->ID); ?>"><button class="ma-btn ma-btn-small ma-btn-ghost" type="submit"><?php echo $item->display ? 'Hide' : 'Publish'; ?></button></form></div></td></tr><?php endforeach; ?>
+  </tbody></table></div>
   <?php endif; ?>
   <?php $this->load->view('modern_admin/partials/pagination', array('pagination' => $pagination)); ?>
 </section>

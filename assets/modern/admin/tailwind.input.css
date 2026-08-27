@@ -132,10 +132,10 @@
   .ma-details dl { @apply mt-3 min-w-56; }
   .ma-details dt { @apply mt-2 text-[10px] font-bold uppercase tracking-wide text-slate-500; }
   .ma-details dd { @apply mt-1 text-sm leading-5 text-slate-700; }
-  .ma-note { @apply rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm leading-6 text-slate-600; }
+  .ma-note { @apply mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm leading-6 text-slate-600; }
   .ma-note-top { @apply mt-4; }
   .ma-note code, .ma-form code { @apply rounded bg-blue-100 px-1.5 py-0.5 text-xs text-cablelink-700; }
-  .ma-toolbar { @apply flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between; }
+  .ma-toolbar { @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between; }
   .ma-panel > .ma-toolbar { @apply mb-4; }
   .ma-panel > .ma-note + .ma-toolbar { @apply mt-4; }
   .ma-toolbar-field { @apply min-w-0 flex-1 sm:max-w-sm; }

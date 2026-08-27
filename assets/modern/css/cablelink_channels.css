@@ -456,6 +456,18 @@
       flex: 1;
     }
 
+    .channel-card p a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .channel-card p a:hover,
+    .channel-card p a:focus-visible {
+      color: var(--blue-primary);
+      text-decoration: underline;
+      text-underline-offset: .16em;
+    }
+
     .channel-card.is-hidden-by-limit {
       display: none;
     }

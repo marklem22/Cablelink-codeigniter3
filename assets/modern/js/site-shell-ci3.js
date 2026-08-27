@@ -616,6 +616,13 @@
       { category: 'FAQ', title: 'How long does installation take?', description: 'Non-Subscriber \u2014 Application & Installation.', href: 'cablelink_billing_faq.html#non_subs-application-installation-question-1', keywords: 'installation time duration non-subscriber application' }
     ];
 
+    // FAQ content is managed in the database. Replace the prototype FAQ list so
+    // header results always point to the current question and its stable anchor.
+    if (Array.isArray(window.CableLinkFaqSearchEntries)) {
+      entries = entries.filter(function (entry) { return entry.category !== 'FAQ'; })
+        .concat(window.CableLinkFaqSearchEntries);
+    }
+
     if (!modal) return;
     form = modal.querySelector('[data-site-search-form]');
     input = document.getElementById('site-search-input');

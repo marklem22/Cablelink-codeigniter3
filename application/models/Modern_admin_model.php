@@ -323,6 +323,15 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('advisory_id', (int) $advisory_id)->order_by('ID', 'ASC')->get('advisory_text')->result();
     }
 
+    public function advisory_details_replace($advisory_id, $detail)
+    {
+        $this->db->where('advisory_id', (int) $advisory_id)->delete('advisory_text');
+        return $this->db->insert('advisory_text', array(
+            'advisory_id' => (int) $advisory_id,
+            'detail' => $detail,
+        ));
+    }
+
     public function advisory_detail_find($id, $advisory_id = null)
     {
         $this->db->where('ID', (int) $id);

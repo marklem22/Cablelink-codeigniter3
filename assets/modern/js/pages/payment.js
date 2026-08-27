@@ -139,7 +139,8 @@
       });
     });
 
-    document.querySelectorAll('[data-bank-modal-close]').forEach(function (button) {
+    document.querySelectorAll('[data-bank-modal-close], .bank-details-modal .modal-body .btn-block').forEach(function (button) {
+      button.type = 'button';
       button.addEventListener('click', closeModal);
     });
 

@@ -326,7 +326,10 @@ foreach ($tvc_items as $item) {
         var activeCard = cards[cur];
         var activeImage = activeCard && activeCard.querySelector('img');
         if (!activeImage || !activeImage.complete || !activeImage.naturalHeight) return;
-        var imageHeight = activeImage.getBoundingClientRect().height;
+        // offsetHeight excludes the carousel transform. Measuring the animated
+        // bounding box here caused the stage to shrink while a side card was
+        // still scaled down, allowing the next active card to overlap nearby UI.
+        var imageHeight = activeImage.offsetHeight;
         if (imageHeight) stage.style.height = Math.ceil(imageHeight * 1.06) + 'px';
       }
       cards.forEach(function (card) {

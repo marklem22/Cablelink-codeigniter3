@@ -74,23 +74,9 @@ if (!$description_items) $description_items = array('');
   <?php if (!$items): ?>
     <p class="ma-empty">No career records match this view.</p>
   <?php else: ?>
-    <div class="ma-list">
-      <?php foreach ($items as $item): ?>
-        <article class="ma-media-row ma-media-row-no-thumb">
-          <div class="ma-media-copy">
-            <div class="ma-row-title">
-              <strong><?php echo html_escape($item->job_title); ?></strong>
-              <span class="ma-status <?php echo (int)$item->featured === 1 ? 'on' : 'off'; ?>"><?php echo (int)$item->featured === 1 ? 'Featured' : 'Hidden'; ?></span>
-            </div>
-            <p><?php echo html_escape($item->department); ?> &middot; <?php echo html_escape($item->location); ?></p>
-            <small><?php echo html_escape($item->gender); ?><?php if (trim((string)$item->age) !== ''): ?> &middot; <?php echo html_escape($item->age); ?><?php endif; ?></small>
-          </div>
-          <div class="ma-row-actions">
-            <a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/careers') . '?edit=' . (int)$item->ID; ?>">Edit</a>
-          </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
+    <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Position</th><th>Department</th><th>Location</th><th>Vacancies</th><th>Applicant profile</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      <?php foreach ($items as $item): ?><tr><td><strong><?php echo html_escape($item->job_title); ?></strong></td><td><?php echo html_escape($item->department); ?></td><td><?php echo html_escape($item->location); ?></td><td><?php echo (int)$item->vacancies_available; ?></td><td><?php echo html_escape($item->gender); ?><?php if (trim((string)$item->age) !== ''): ?><small class="ma-table-sub"><?php echo html_escape($item->age); ?></small><?php endif; ?></td><td><span class="ma-status <?php echo (int)$item->featured === 1 ? 'on' : 'off'; ?>"><?php echo (int)$item->featured === 1 ? 'Featured' : 'Hidden'; ?></span></td><td><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/careers') . '?edit=' . (int)$item->ID; ?>">Edit</a></td></tr><?php endforeach; ?>
+    </tbody></table></div>
   <?php endif; ?>
 
   <?php $this->load->view('modern_admin/partials/pagination', array('pagination' => $pagination)); ?>
@@ -141,6 +127,7 @@ if (!$description_items) $description_items = array('');
               </div>
               <div class="ma-form ma-form-grid">
                 <label class="ma-field ma-field-span-2">Job title<input type="text" name="job_title" required maxlength="100" value="<?php echo html_escape($editing ? $editing->job_title : ''); ?>"></label>
+                <label class="ma-field">Vacancies available<input type="number" name="vacancies_available" required min="1" max="999" step="1" value="<?php echo $editing ? max(1, (int)$editing->vacancies_available) : 1; ?>"></label>
                 <label class="ma-field">Location<input type="text" name="location" required maxlength="100" value="<?php echo html_escape($editing ? $editing->location : ''); ?>"></label>
                 <label class="ma-field">Department<input type="text" name="department" required maxlength="100" value="<?php echo html_escape($editing ? $editing->department : ''); ?>"></label>
                 <label class="ma-field">Gender<select name="gender"><?php foreach (array('Female / Male','Male','Female') as $gender): ?><option value="<?php echo html_escape($gender); ?>"<?php echo $editing && $editing->gender === $gender ? ' selected' : ''; ?>><?php echo html_escape($gender); ?></option><?php endforeach; ?></select></label>
@@ -164,7 +151,7 @@ if (!$description_items) $description_items = array('');
                 <div>
                   <p class="ma-kicker">Candidate requirements</p>
                   <h3>Experience &amp; requirements</h3>
-                  <p>Add one requirement per item. No HTML is needed.</p>
+                  <p>Add one requirement per item.</p>
                 </div>
                 <button class="ma-btn ma-btn-secondary ma-btn-small" type="button" data-repeat-add="experience-list" data-repeat-template="experience-template"><?php echo ma_icon('plus', 'h-4 w-4'); ?>Add experience</button>
               </div>
@@ -191,7 +178,7 @@ if (!$description_items) $description_items = array('');
                 <div>
                   <p class="ma-kicker">Responsibilities</p>
                   <h3>Job descriptions</h3>
-                  <p>Add each responsibility as a separate plain-text item.</p>
+
                 </div>
                 <button class="ma-btn ma-btn-secondary ma-btn-small" type="button" data-repeat-add="job-description-list" data-repeat-template="job-description-template"><?php echo ma_icon('plus', 'h-4 w-4'); ?>Add description</button>
               </div>

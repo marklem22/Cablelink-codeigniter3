@@ -22,8 +22,13 @@ $tier_meta = array(
 <div class="tier-categories">
 <?php if (!empty($tier->groups)): foreach ($tier->groups as $category_name => $channels): if (!$channels) continue; ?>
 <div class="category-group"><div class="category-label-row"><div class="category-label"><?php echo html_escape(ucwords(strtolower($category_name))); ?></div></div><div class="channel-grid">
-<?php foreach ($channels as $channel): ?>
-<div class="channel-card"><span class="ch-num"><?php echo str_pad((string)(int)$channel->channel_no,3,'0',STR_PAD_LEFT); ?></span><p><?php echo html_escape($channel->name); ?><?php if ((int)$channel->NA_someArea===1): ?><sup title="Not available in some areas">*</sup><?php endif; ?></p><?php if (trim((string)$channel->price)!==''): ?><small class="channel-price"><?php echo html_escape($channel->price); ?></small><?php endif; ?></div>
+<?php foreach ($channels as $channel):
+  $channel_name = trim(html_entity_decode(strip_tags((string)$channel->name), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+  $channel_link = isset($channel->navlink) ? trim((string)$channel->navlink) : '';
+  $channel_scheme = $channel_link !== '' ? strtolower((string)parse_url($channel_link, PHP_URL_SCHEME)) : '';
+  $channel_link_is_safe = filter_var($channel_link, FILTER_VALIDATE_URL) !== false && in_array($channel_scheme, array('http', 'https'), true);
+?>
+<div class="channel-card"><span class="ch-num"><?php echo str_pad((string)(int)$channel->channel_no,3,'0',STR_PAD_LEFT); ?></span><p><?php if ($channel_link_is_safe): ?><a href="<?php echo html_escape($channel_link); ?>" target="_blank" rel="noopener noreferrer"><?php echo html_escape($channel_name); ?></a><?php else: ?><?php echo html_escape($channel_name); ?><?php endif; ?><?php if ((int)$channel->NA_someArea===1): ?><sup title="Not available in some areas">*</sup><?php endif; ?></p><?php if (trim((string)$channel->price)!==''): ?><small class="channel-price"><?php echo html_escape($channel->price); ?></small><?php endif; ?></div>
 <?php endforeach; ?>
 </div></div>
 <?php endforeach; else: ?><p class="modern-content-empty">No channels are currently assigned to this plan in the database.</p><?php endif; ?>

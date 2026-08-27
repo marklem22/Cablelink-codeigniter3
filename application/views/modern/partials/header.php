@@ -145,7 +145,7 @@
 <strong>Quick help for your account</strong>
 <a class="support-mega__quick-help-payment" href="<?php echo site_url('payment'); ?>#payment-facilities"><span aria-hidden="true" class="support-mega__quick-help-icon"><svg viewbox="0 0 24 24"><rect height="14" rx="2" width="18" x="3" y="5"></rect><path d="M3 10h18M7 15h4"></path></svg></span>Pay My Bill <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
 <a href="<?php echo site_url('advisories'); ?>"><span aria-hidden="true">⚠</span>Service Advisories <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
-<a href="<?php echo site_url('faq'); ?>#subs-sales-related-concerns-question-0"><span aria-hidden="true">↑</span>Upgrade My Plan <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
+<a href="<?php echo site_url('faq'); ?>#subs-sales-related-concerns"><span aria-hidden="true">↑</span>Upgrade My Plan <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
 <a href="<?php echo site_url('contact'); ?>"><span aria-hidden="true">☺</span>Account Help <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
 </nav>
 </div>

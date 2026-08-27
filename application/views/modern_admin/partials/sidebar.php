@@ -28,9 +28,9 @@ $sections = array(
 ?>
 <aside class="ma-sidebar" id="admin-sidebar" aria-label="Admin navigation">
   <div class="ma-brand-row">
-    <a class="ma-brand" href="<?php echo site_url('admin'); ?>">
-      <span class="ma-brand-mark">CL</span>
-      <span><strong>Cablelink</strong><small>Website Admin</small></span>
+    <a class="ma-brand ma-brand--website" href="<?php echo site_url('admin'); ?>">
+      <img class="ma-brand-logo-image" src="<?php echo base_url('assets/modern/icons/cablelink_logo.png'); ?>" alt="Cablelink">
+      <span class="ma-brand-copy"><strong>CABLELINK</strong><small>Website Admin</small></span>
     </a>
     <button class="ma-sidebar-toggle" type="button" data-admin-sidebar-toggle="desktop" aria-controls="admin-sidebar" aria-expanded="true"><span class="sr-only">Collapse navigation</span><?php echo ma_icon('menu'); ?></button>
   </div>
