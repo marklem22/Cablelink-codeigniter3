@@ -1,4 +1,22 @@
 <?php $payment_partners = isset($payment_partners) && is_array($payment_partners) ? $payment_partners : array(); ?>
+<?php $payment_types = payment_instruction_types(); ?>
+<style>
+.payment-instructions{color:#60738e;text-align:left}
+.payment-instructions__section{padding:21px 0;border-bottom:1px solid #cfe5fb}
+.payment-instructions__section:first-child{padding-top:12px}
+.payment-instructions__section h3{margin:0 0 12px;color:#007afe;font-size:14px;font-weight:800}
+.payment-instructions__content{font-size:13px;line-height:1.65}
+.payment-instructions__content p{margin:0 0 12px}.payment-instructions__content p:last-child{margin-bottom:0}
+.payment-instructions__content h3,.payment-instructions__content h4{margin:0 0 8px;color:#0d1b3e;font-size:14px;font-weight:800}
+.payment-instructions__content ul,.payment-instructions__content ol{display:block!important;margin:8px 0 12px!important;padding-left:22px!important;list-style-position:outside!important}
+.payment-instructions__content ul{list-style-type:disc!important}.payment-instructions__content ol{list-style-type:decimal!important}
+.payment-instructions__content ol.payment-instructions__list--lettered{list-style-type:upper-alpha!important}
+.payment-instructions__content li{display:list-item!important;margin:0 0 7px!important;padding-left:2px!important}
+.payment-instructions__content a{color:#007afe;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.payment-instructions__external{margin:20px 0 0;text-align:left}
+.payment-instructions__continue{width:100%;margin-top:24px;background:#ff7b1a!important;border-color:#ff7b1a!important;color:#fff!important}
+@media(max-width:640px){.payment-instructions__section{padding:17px 0}.payment-instructions__content{font-size:12.5px}}
+</style>
 <main id="main-content">
 <section class="hero hero--payment" id="payment-facilities">
 <div class="hero-glow-1"></div>
@@ -21,7 +39,12 @@
   <div class="section__header"><span class="section__tag">Accredited Partners</span><h2>Payment Partners</h2><p>Select a partner to view its available Cablelink payment instructions.</p></div>
   <?php if (!empty($payment_partners)): ?>
   <div class="banks-grid">
-    <?php foreach ($payment_partners as $partner): $dialog_id='bank-details-'.preg_replace('/[^a-z0-9-]+/','-',strtolower($partner->slug)); ?>
+    <?php foreach ($payment_partners as $partner):
+      $dialog_id='bank-details-'.preg_replace('/[^a-z0-9-]+/','-',strtolower($partner->slug));
+      $instruction_sections = !empty($partner->instruction_sections)
+        ? $partner->instruction_sections
+        : payment_instruction_sections_from_content($partner->instructions);
+    ?>
       <button class="bank-card" type="button" aria-label="View <?php echo html_escape($partner->name); ?> payment instructions" aria-haspopup="dialog" aria-controls="<?php echo html_escape($dialog_id); ?>" data-bank-dialog="<?php echo html_escape($dialog_id); ?>">
         <span class="bank-logo-ph"><?php if (!empty($partner->logo)): ?><img src="<?php echo base_url('assets/modern/'.ltrim($partner->logo,'/')); ?>" alt="<?php echo html_escape($partner->name); ?>"><?php endif; ?></span>
         <span class="bank-name"><?php echo html_escape($partner->name); ?></span>
@@ -29,12 +52,36 @@
       <div class="bank-details-modal" id="<?php echo html_escape($dialog_id); ?>" role="dialog" aria-modal="true" aria-labelledby="<?php echo html_escape($dialog_id); ?>-title" hidden>
         <div class="modal-dialog modal-md" role="document"><div class="modal-content">
           <div class="modal-header gradient-bg img-header"><h2 class="bank-details-modal__title" id="<?php echo html_escape($dialog_id); ?>-title">Payment instructions</h2><button class="bank-details-modal__close" type="button" data-bank-modal-close aria-label="Close payment instructions">&times;</button><?php if (!empty($partner->logo)): ?><img src="<?php echo base_url('assets/modern/'.ltrim($partner->logo,'/')); ?>" alt="<?php echo html_escape($partner->name); ?>"><?php endif; ?></div>
-          <div class="modal-body text-center"><?php echo (string) $partner->instructions; ?><?php if (!empty($partner->url)): ?><p><a class="button button--primary" href="<?php echo html_escape($partner->url); ?>" target="_blank" rel="noopener noreferrer">Open payment partner</a></p><?php endif; ?></div>
+          <div class="modal-body">
+            <div class="payment-instructions">
+              <?php $has_instruction_section = false; foreach ($payment_types as $type => $label):
+                $section = isset($instruction_sections[$type]) ? $instruction_sections[$type] : array('enabled'=>0,'content'=>'');
+                if (empty($section['enabled'])) continue;
+                $has_instruction_section = true;
+              ?>
+                <section class="payment-instructions__section">
+                  <h3><?php echo html_escape($label); ?></h3>
+                  <div class="payment-instructions__content"><?php echo (string) $section['content']; ?></div>
+                </section>
+              <?php endforeach; ?>
+              <?php if (!$has_instruction_section): ?><p>Payment instructions are not available for this facility yet.</p><?php endif; ?>
+              <?php if (!empty($partner->url)): ?><p class="payment-instructions__external"><a href="<?php echo html_escape($partner->url); ?>" target="_blank" rel="noopener noreferrer">Open payment partner website</a></p><?php endif; ?>
+              <button class="button button--primary payment-instructions__continue" type="button" data-bank-modal-close>Continue</button>
+            </div>
+          </div>
         </div></div>
       </div>
     <?php endforeach; ?>
   </div>
   <?php else: ?><p class="modern-content-empty">Payment partners are not configured yet. Run the CMS database migration, then manage them from Admin.</p><?php endif; ?>
+  <div class="walkin-overview" id="satellite-offices">
+    <header class="section__header">
+      <span class="section__tag">Walk-In Payment</span>
+      <h2>Visit our Satellite Offices</h2>
+      <p>Prefer paying in person? Our offices are open to assist you with billing and payments.</p>
+    </header>
+    <div class="walkin-overview__actions"><a class="button button--primary" href="<?php echo site_url('offices'); ?>">View Satellite Offices</a></div>
+  </div>
 </div>
 </section>
 <section aria-labelledby="auto-debit-title" class="auto-debit-section" id="auto-debit">

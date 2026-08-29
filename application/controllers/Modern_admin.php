@@ -7,7 +7,7 @@ class Modern_admin extends CI_Controller
     {
         parent::__construct();
         $this->load->model('Modern_admin_model', 'content_admin');
-        $this->load->helper(array('url', 'form', 'cookie', 'text'));
+        $this->load->helper(array('url', 'form', 'cookie', 'text', 'payment_instructions'));
         $this->load->library(array('session', 'form_validation', 'upload'));
 
         $public_methods = array('login', 'logout');
@@ -107,6 +107,13 @@ class Modern_admin extends CI_Controller
             redirect('admin/carousel' . ($id ? '?edit=' . $id : ''));
         }
 
+        $name = trim((string) $this->input->post('name', TRUE));
+        if ($this->admin_identity_changed($existing, array('name' => $name))
+            && $this->content_admin->carousel_name_exists($name, $id)) {
+            $this->flash_error('A carousel slide with this internal name already exists. Choose a different name.');
+            redirect('admin/carousel' . ($id ? '?edit=' . $id : ''));
+        }
+
         $desktop = $existing ? $existing->img_name_bg : '';
         $mobile = $existing ? $existing->img_name_sm : '';
         if (!empty($_FILES['desktop_image']['name'])) {
@@ -122,12 +129,18 @@ class Modern_admin extends CI_Controller
         }
 
         $target = $this->input->post('banner_link_target') === '_blank' ? '_blank' : '_self';
+        $banner_link = trim((string) $this->input->post('banner_link', TRUE));
+        if ($banner_link !== ''
+            && !preg_match('#^(?:https?:)?//#i', $banner_link)
+            && preg_match('#^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{2,5})?(?:[/?\#][^\s]*)?$#i', $banner_link)) {
+            $banner_link = 'https://' . $banner_link;
+        }
         $data = array(
-            'name' => $this->input->post('name', TRUE),
+            'name' => $name,
             'title' => $this->input->post('title', TRUE),
             'img_name_bg' => $desktop,
             'img_name_sm' => $mobile,
-            'banner_link' => trim((string) $this->input->post('banner_link', TRUE)),
+            'banner_link' => $banner_link,
             'banner_link_target' => $target,
             'display' => $this->input->post('display') ? 1 : 0,
             'display_order' => (int) $this->input->post('display_order'),
@@ -180,6 +193,13 @@ class Modern_admin extends CI_Controller
             redirect('admin/promos' . ($id ? '?edit=' . $id : ''));
         }
 
+        $promo_name = trim(preg_replace('/[^a-zA-Z0-9 _-]/', '', (string) $this->input->post('name', TRUE)));
+        if ($this->admin_identity_changed($existing, array('name' => $promo_name))
+            && $this->content_admin->promo_name_exists($promo_name, $id)) {
+            $this->flash_error('A promotion with this internal name already exists. Choose a different name.');
+            redirect('admin/promos' . ($id ? '?edit=' . $id : ''));
+        }
+
         $main = $existing ? $existing->img_home : '';
         $background = $existing ? $existing->img_bg : '';
         if (!empty($_FILES['main_image']['name'])) {
@@ -196,7 +216,7 @@ class Modern_admin extends CI_Controller
         if (!$background) $background = $main;
 
         $data = array(
-            'name' => preg_replace('/[^a-zA-Z0-9 _-]/', '', (string) $this->input->post('name', TRUE)),
+            'name' => $promo_name,
             'title' => $this->input->post('title', TRUE),
             'detail' => $this->input->post('detail', FALSE),
             'img_home' => $main,
@@ -336,25 +356,104 @@ class Modern_admin extends CI_Controller
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->office_find($id)) show_404();
+        $existing = $id ? $this->content_admin->office_find($id) : null;
+        if ($id && !$existing) show_404();
         $this->form_validation->set_rules('name', 'Office name', 'trim|required|max_length[100]');
         $this->form_validation->set_rules('address', 'Address', 'trim|required');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
             redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
         }
-        $this->content_admin->office_save($id, array(
+
+        $office_code = trim((string) $this->input->post('code', TRUE));
+        if ($office_code !== ''
+            && $this->admin_identity_changed($existing, array('code' => $office_code))
+            && $this->content_admin->office_code_exists($office_code, $id)) {
+            $this->flash_error('This office code is already in use. Choose a different code.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        }
+
+        $work_day_from = trim((string) $this->input->post('work_day_from', TRUE));
+        $work_day_to = trim((string) $this->input->post('work_day_to', TRUE));
+        $weekday_order = array(
+            'Monday' => 1,
+            'Tuesday' => 2,
+            'Wednesday' => 3,
+            'Thursday' => 4,
+            'Friday' => 5,
+            'Saturday' => 6,
+            'Sunday' => 7,
+        );
+        $work_days = '';
+
+        if ($work_day_from === '' && $work_day_to === '') {
+            $work_days = '';
+        } elseif (!isset($weekday_order[$work_day_from]) || !isset($weekday_order[$work_day_to])) {
+            $this->flash_error('Select both a From day and a To day for the office schedule.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        } elseif ($weekday_order[$work_day_from] > $weekday_order[$work_day_to]) {
+            $this->flash_error('The To day must come after the From day.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        } elseif ($work_day_from === $work_day_to) {
+            $work_days = $work_day_from;
+        } else {
+            $work_days = $work_day_from . ' - ' . $work_day_to;
+        }
+
+        $work_hour_from = trim((string) $this->input->post('work_hour_from', TRUE));
+        $work_hour_to = trim((string) $this->input->post('work_hour_to', TRUE));
+        $time_order = array(
+            '1:00 AM' => 1, '2:00 AM' => 2, '3:00 AM' => 3, '4:00 AM' => 4,
+            '5:00 AM' => 5, '6:00 AM' => 6, '7:00 AM' => 7, '8:00 AM' => 8, '9:00 AM' => 9,
+            '10:00 AM' => 10, '11:00 AM' => 11, '12:00 PM' => 12,
+            '1:00 PM' => 13, '2:00 PM' => 14, '3:00 PM' => 15,
+            '4:00 PM' => 16, '5:00 PM' => 17, '6:00 PM' => 18,
+            '7:00 PM' => 19, '8:00 PM' => 20, '9:00 PM' => 21,
+        );
+        $work_hours = '';
+
+        if ($work_hour_from === '' && $work_hour_to === '') {
+            $work_hours = '';
+        } elseif (!isset($time_order[$work_hour_from]) || !isset($time_order[$work_hour_to])) {
+            $this->flash_error('Select both a From time and a To time for the office schedule.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        } elseif ($time_order[$work_hour_from] >= $time_order[$work_hour_to]) {
+            $this->flash_error('The To time must be later than the From time.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        } else {
+            $work_hours = $work_hour_from . ' - ' . $work_hour_to;
+        }
+
+        $latitude = trim((string) $this->input->post('latitude', TRUE));
+        $longitude = trim((string) $this->input->post('longitude', TRUE));
+        if (($latitude === '') !== ($longitude === '')) {
+            $this->flash_error('Enter both latitude and longitude for the office location.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        }
+        if ($latitude !== '' && (!is_numeric($latitude) || !is_numeric($longitude)
+            || (float) $latitude < -90 || (float) $latitude > 90
+            || (float) $longitude < -180 || (float) $longitude > 180)) {
+            $this->flash_error('Enter valid latitude (-90 to 90) and longitude (-180 to 180) values.');
+            redirect('admin/offices' . ($id ? '?edit=' . $id : ''));
+        }
+
+        $office_data = array(
             'name' => $this->input->post('name', TRUE),
-            'code' => $this->input->post('code', TRUE),
+            'code' => $office_code,
             'google_map' => $this->input->post('google_map', FALSE),
             'address' => $this->input->post('address', FALSE),
             'Phone' => $this->input->post('Phone', TRUE),
-            'work_days' => $this->input->post('work_days', FALSE),
-            'work_hours' => $this->input->post('work_hours', FALSE),
+            'work_days' => $work_days,
+            'work_hours' => $work_hours,
             'view_map' => $this->input->post('view_map', FALSE),
             'view_directions' => $this->input->post('view_directions', FALSE),
             'view_street' => $this->input->post('view_street', FALSE),
-        ));
+        );
+        if ($this->db->field_exists('latitude', 'offices') && $this->db->field_exists('longitude', 'offices')) {
+            $office_data['latitude'] = $latitude === '' ? null : (float) $latitude;
+            $office_data['longitude'] = $longitude === '' ? null : (float) $longitude;
+        }
+        $this->content_admin->office_save($id, $office_data);
         $this->flash_success($id ? 'Office updated.' : 'Office added.');
         redirect('admin/offices');
     }
@@ -381,7 +480,8 @@ class Modern_admin extends CI_Controller
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->career_find($id)) show_404();
+        $existing = $id ? $this->content_admin->career_find($id) : null;
+        if ($id && !$existing) show_404();
         $this->form_validation->set_rules('job_title', 'Job title', 'trim|required|max_length[100]');
         $this->form_validation->set_rules('vacancies_available', 'Vacancies available', 'trim|required|integer|greater_than_equal_to[1]|less_than_equal_to[999]');
         $this->form_validation->set_rules('location', 'Location', 'trim|required|max_length[100]');
@@ -390,16 +490,26 @@ class Modern_admin extends CI_Controller
             $this->flash_error(validation_errors(' ', ' '));
             $this->redirect_after_post('admin/careers' . ($id ? '?edit=' . $id : ''));
         }
+        $career_identity = array(
+            'job_title' => trim((string) $this->input->post('job_title', TRUE)),
+            'location' => trim((string) $this->input->post('location', TRUE)),
+            'department' => trim((string) $this->input->post('department', TRUE)),
+        );
+        if ($this->admin_identity_changed($existing, $career_identity)
+            && $this->content_admin->career_exists($career_identity['job_title'], $career_identity['location'], $career_identity['department'], $id)) {
+            $this->flash_error('This vacancy already exists for the selected department and location.');
+            $this->redirect_after_post('admin/careers' . ($id ? '?edit=' . $id : ''));
+        }
         $gender = $this->input->post('gender');
         if (!in_array($gender, array('Male','Female','Female / Male'), true)) $gender = 'Female / Male';
         $experience_items = $this->clean_plain_list($this->input->post('experience_items'));
         $job_descriptions = $this->clean_plain_list($this->input->post('job_descriptions'), TRUE);
 
         $career_id = $this->content_admin->career_save_full($id, array(
-            'job_title' => $this->input->post('job_title', TRUE),
+            'job_title' => $career_identity['job_title'],
             'vacancies_available' => (int) $this->input->post('vacancies_available'),
-            'location' => $this->input->post('location', TRUE),
-            'department' => $this->input->post('department', TRUE),
+            'location' => $career_identity['location'],
+            'department' => $career_identity['department'],
             'featured' => $this->input->post('featured') ? 1 : 0,
             'gender' => $gender,
             'age' => $this->input->post('age', TRUE),
@@ -473,6 +583,22 @@ class Modern_admin extends CI_Controller
         return $clean;
     }
 
+    /**
+     * Keep legacy duplicate records editable while preventing a newly-created
+     * duplicate or a change that collides with another record.
+     */
+    private function admin_identity_changed($existing, array $identity)
+    {
+        if (!$existing) return TRUE;
+        foreach ($identity as $field => $value) {
+            $current = isset($existing->{$field}) ? $existing->{$field} : '';
+            if (strtolower(trim((string) $current)) !== strtolower(trim((string) $value))) {
+                return TRUE;
+            }
+        }
+        return FALSE;
+    }
+
     public function troubleshooting()
     {
         $edit_id = (int) $this->input->get('edit');
@@ -497,6 +623,11 @@ class Modern_admin extends CI_Controller
         if ($id && !$existing) show_404();
         $category = strtoupper(trim((string) $this->input->post('Category', TRUE)));
         if ($category === '') $category = 'INTERNET';
+        if ($this->admin_identity_changed($existing, array('Category' => $category))
+            && $this->content_admin->troubleshooting_category_exists($category, $id)) {
+            $this->flash_error('A troubleshooting guide already exists for this category.');
+            redirect('admin/troubleshooting' . ($id ? '?edit=' . $id : ''));
+        }
         $image = $existing ? $existing->Troubleshoot_img : '';
         $pdf = $existing ? $existing->PDF : '';
         if (!empty($_FILES['guide_image']['name'])) {
@@ -614,7 +745,8 @@ class Modern_admin extends CI_Controller
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->faq_topic_find($id)) show_404();
+        $existing = $id ? $this->content_admin->faq_topic_find($id) : null;
+        if ($id && !$existing) show_404();
         $this->form_validation->set_rules('category', 'Category', 'trim|required|max_length[100]');
         $this->form_validation->set_rules('FAQ', 'FAQ topic', 'trim|required');
         if (!$this->form_validation->run()) {
@@ -622,10 +754,20 @@ class Modern_admin extends CI_Controller
             redirect('admin/faq' . ($id ? '?edit=' . $id : ''));
         }
         $audience = $this->input->post('user_type') === 'non_subs' ? 'non_subs' : 'subs';
-        $this->content_admin->faq_topic_save($id, array(
-            'category' => $this->input->post('category', TRUE),
+        $faq_identity = array(
+            'category' => trim((string) $this->input->post('category', TRUE)),
             'user_type' => $audience,
-            'FAQ' => $this->input->post('FAQ', FALSE),
+            'FAQ' => trim((string) $this->input->post('FAQ', FALSE)),
+        );
+        if ($this->admin_identity_changed($existing, $faq_identity)
+            && $this->content_admin->faq_topic_exists($faq_identity['category'], $faq_identity['user_type'], $faq_identity['FAQ'], $id)) {
+            $this->flash_error('This FAQ topic already exists for the selected audience and category.');
+            redirect('admin/faq' . ($id ? '?edit=' . $id : ''));
+        }
+        $this->content_admin->faq_topic_save($id, array(
+            'category' => $faq_identity['category'],
+            'user_type' => $faq_identity['user_type'],
+            'FAQ' => $faq_identity['FAQ'],
             'display' => $this->input->post('display') ? 1 : 0,
             'date_updated' => date('Y-m-d H:i:s'),
         ));
@@ -649,15 +791,23 @@ class Modern_admin extends CI_Controller
         $topic_id = (int) $this->input->post('topic_id');
         $id = (int) $this->input->post('id');
         if (!$this->content_admin->faq_topic_find($topic_id)) show_404();
-        if ($id && !$this->content_admin->faq_answer_find($id, $topic_id)) show_404();
+        $existing = $id ? $this->content_admin->faq_answer_find($id, $topic_id) : null;
+        if ($id && !$existing) show_404();
         $answer = trim((string) $this->input->post('answer', FALSE));
         if ($answer === '') {
             $this->flash_error('Answer is required.');
             redirect('admin/faq?edit=' . $topic_id . ($id ? '&answer=' . $id : '') . '&tab=answers');
         }
+        $question = trim((string) $this->input->post('question', FALSE));
+        if ($question !== ''
+            && $this->admin_identity_changed($existing, array('category' => $topic_id, 'question' => $question))
+            && $this->content_admin->faq_answer_question_exists($topic_id, $question, $id)) {
+            $this->flash_error('This question already exists under the selected FAQ topic.');
+            redirect('admin/faq?edit=' . $topic_id . ($id ? '&answer=' . $id : '') . '&tab=answers');
+        }
         $this->content_admin->faq_answer_save($id, array(
             'category' => $topic_id,
-            'question' => $this->input->post('question', FALSE),
+            'question' => $question,
             'answer' => $answer,
             'display' => $this->input->post('display') ? 1 : 0,
             'date_updated' => date('Y-m-d H:i:s'),
@@ -773,17 +923,27 @@ class Modern_admin extends CI_Controller
     public function channels()
     {
         $category_id = (int) $this->input->get('category');
+        $manage_category_id = (int) $this->input->get('manage_channels');
         $edit_category_id = (int) $this->input->get('edit_category');
         $edit_channel_id = (int) $this->input->get('edit_channel');
+        $add_channel = $this->input->get('add_channel') !== null;
+        $managing_category = $manage_category_id ? $this->content_admin->channel_category_find($manage_category_id) : null;
+        if ($manage_category_id && !$managing_category) show_404();
+        $editing_channel = $edit_channel_id ? $this->content_admin->channel_find($edit_channel_id) : null;
+        if ($edit_channel_id && !$editing_channel) show_404();
+        if ($managing_category && $editing_channel && (int) $editing_channel->category !== (int) $managing_category->ID) show_404();
         $requested_view = trim((string) $this->input->get('view', TRUE));
         if (!in_array($requested_view, array('categories', 'channels'), true)) {
             $requested_view = ($category_id || $edit_channel_id) ? 'channels' : 'categories';
         }
-        if ($edit_category_id) $requested_view = 'categories';
+        if ($edit_category_id || $managing_category) $requested_view = 'categories';
 
         $category_search = trim((string) $this->input->get('category_search', TRUE));
         $category_product_type = (int) $this->input->get('category_product_type');
         if (!in_array($category_product_type, array(1, 2, 3, 4), true)) $category_product_type = null;
+        $category_sort = $this->validated_filter('category_sort', array('name', 'plan', 'channels'));
+        if ($category_sort === '') $category_sort = 'plan';
+        $category_direction = strtolower((string) $this->input->get('category_direction', TRUE)) === 'desc' ? 'desc' : 'asc';
         $channel_search = trim((string) $this->input->get('channel_search', TRUE));
         $channel_type = $this->validated_filter('channel_type', array('basic495', 'basicplus', 'addons', 'otherpackage'));
 
@@ -792,6 +952,8 @@ class Modern_admin extends CI_Controller
             'view' => 'categories',
             'category_search' => $category_search,
             'category_product_type' => $category_product_type,
+            'category_sort' => $category_sort,
+            'category_direction' => $category_direction,
         );
         $category_pagination = $this->pagination_state($category_total, 'admin/channels', $category_query, 'channel categories', 'category_page', 'category_per_page');
 
@@ -806,14 +968,26 @@ class Modern_admin extends CI_Controller
 
         $this->render('channels', array(
             'page_title' => 'Channel Lineup',
+            'page_actions' => array(array(
+                'label' => $requested_view === 'categories' ? 'Add category' : 'Add channel',
+                'drawer' => $requested_view === 'categories' ? 'channel-category-editor' : 'channel-editor',
+                'icon' => 'plus',
+                'primary' => true,
+            )),
             'active_view' => $requested_view,
-            'categories' => $this->content_admin->channel_categories_paginated($category_pagination['per_page'], $category_pagination['offset'], $category_search, $category_product_type),
+            'categories' => $this->content_admin->channel_categories_paginated($category_pagination['per_page'], $category_pagination['offset'], $category_search, $category_product_type, $category_sort, $category_direction),
             'category_options' => $this->content_admin->channel_categories_all(),
             'category_search' => $category_search,
             'category_product_type' => $category_product_type,
+            'category_sort' => $category_sort,
+            'category_direction' => $category_direction,
             'category_pagination' => $category_pagination,
             'selected_category_id' => $category_id,
             'editing_category' => $edit_category_id ? $this->content_admin->channel_category_find($edit_category_id) : null,
+            'managing_category' => $managing_category,
+            'managed_channels' => $managing_category ? $this->content_admin->channels_all($managing_category->ID) : array(),
+            'channel_number_reservations' => $this->content_admin->channel_number_reservations(),
+            'show_channel_editor' => (bool) ($editing_channel || $add_channel),
             'items' => $this->content_admin->channels_paginated($pagination['per_page'], $pagination['offset'], $category_id ?: null, $channel_search, $channel_type),
             'channel_search' => $channel_search,
             'channel_type' => $channel_type,
@@ -822,28 +996,41 @@ class Modern_admin extends CI_Controller
             'current_page' => $pagination['page'],
             'total_pages' => $pagination['total_pages'],
             'pagination' => $pagination,
-            'editing_channel' => $edit_channel_id ? $this->content_admin->channel_find($edit_channel_id) : null,
+            'editing_channel' => $editing_channel,
         ));
     }
     public function channel_category_save()
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->channel_category_find($id)) show_404();
+        $existing_category = $id ? $this->content_admin->channel_category_find($id) : null;
+        if ($id && !$existing_category) show_404();
         $this->form_validation->set_rules('name', 'Category name', 'trim|required|max_length[100]');
         $this->form_validation->set_rules('Product_type', 'Product type', 'trim|required|integer');
-        $this->form_validation->set_rules('Column_no', 'Column number', 'trim|required|integer');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
             redirect('admin/channels?view=categories' . ($id ? '&edit_category=' . $id : ''));
         }
-        $this->content_admin->channel_category_save($id, array(
-            'name' => strtoupper((string) $this->input->post('name', TRUE)),
-            'Product_type' => max(0, (int) $this->input->post('Product_type')),
-            'Column_no' => max(1, (int) $this->input->post('Column_no')),
+        $product_type = max(0, (int) $this->input->post('Product_type'));
+        $category_name = strtoupper(trim((string) $this->input->post('name', TRUE)));
+        if ($this->content_admin->channel_category_exists_for_product_type($category_name, $product_type, $id)) {
+            $this->flash_error('Category ' . $category_name . ' already exists in the selected cable plan.');
+            redirect('admin/channels?view=categories' . ($id ? '&edit_category=' . $id : ''));
+        }
+        $column_no = $existing_category && (int) $existing_category->Product_type === $product_type
+            ? max(1, (int) $existing_category->Column_no)
+            : $this->content_admin->channel_category_next_column($product_type);
+        $saved_category_id = $this->content_admin->channel_category_save($id, array(
+            'name' => $category_name,
+            'Product_type' => $product_type,
+            'Column_no' => $column_no,
         ));
+        if (!$saved_category_id) {
+            $this->flash_error('The channel category could not be saved.');
+            redirect('admin/channels?view=categories' . ($id ? '&edit_category=' . $id : ''));
+        }
         $this->flash_success($id ? 'Channel category updated.' : 'Channel category added.');
-        redirect('admin/channels?view=categories');
+        redirect('admin/channels?view=categories&manage_channels=' . $saved_category_id);
     }
 
     public function channel_category_delete($id)
@@ -864,30 +1051,60 @@ class Modern_admin extends CI_Controller
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->channel_find($id)) show_404();
+        $existing_channel = $id ? $this->content_admin->channel_find($id) : null;
+        if ($id && !$existing_channel) show_404();
         $category = (int) $this->input->post('category');
         $return_page = max(1, (int) $this->input->post('return_page'));
-        if (!$this->content_admin->channel_category_find($category)) {
+        $return_view = $this->input->post('return_view', TRUE) === 'categories' ? 'categories' : 'channels';
+        $manage_category_id = (int) $this->input->post('manage_channels');
+        $return_url = 'admin/channels?view=' . $return_view;
+        if ($manage_category_id) $return_url .= '&manage_channels=' . $manage_category_id;
+        elseif ($category) $return_url .= '&category=' . $category;
+        $return_url .= '&page=' . $return_page;
+        $category_record = $this->content_admin->channel_category_find($category);
+        if (!$category_record) {
             $this->flash_error('Please select a valid channel category.');
-            redirect('admin/channels?view=channels');
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
+        }
+        if ($manage_category_id && $category !== $manage_category_id) {
+            $this->flash_error('Channels opened from a category must remain in that category.');
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
+        }
+        $category_plan_type = (int) $this->input->post('category_plan_type');
+        if (!in_array($category_plan_type, array(1, 2, 3, 4), true) || (int) $category_record->Product_type !== $category_plan_type) {
+            $this->flash_error('Please select a category that belongs to the selected plan type.');
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
         }
         $this->form_validation->set_rules('channel_no', 'Channel number', 'trim|required|integer');
         $this->form_validation->set_rules('name', 'Channel name', 'trim|required');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
-            redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page . ($id ? '&edit_channel=' . $id : ''));
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
+        }
+        $channel_no = (int) $this->input->post('channel_no');
+        if ($channel_no < 0 || $channel_no > 999) {
+            $this->flash_error('Channel number must be between 000 and 999.');
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
+        }
+        $plan_labels = array(1 => 'Basic 495', 2 => 'Basic Plus', 3 => 'Legacy / other', 4 => 'Basic Lite');
+        $plan_label = isset($plan_labels[(int) $category_record->Product_type]) ? $plan_labels[(int) $category_record->Product_type] : 'selected';
+        if ($this->content_admin->channel_number_exists_for_product_type($channel_no, (int) $category_record->Product_type, $id)) {
+            $this->flash_error('Channel ' . str_pad((string) $channel_no, 3, '0', STR_PAD_LEFT) . ' is already assigned to the ' . $plan_label . ' plan.');
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
         }
         $navlink = trim((string) $this->input->post('navlink', TRUE));
         if ($navlink !== '' && !$this->is_safe_http_url($navlink)) {
             $this->flash_error('Channel website link must be a valid http:// or https:// URL.');
-            redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page . ($id ? '&edit_channel=' . $id : ''));
+            redirect($return_url . ($id ? '&edit_channel=' . $id : '&add_channel=1'));
         }
-        $type = $this->input->post('channel_type');
-        if (!in_array($type, array('basic495','basicplus','addons','otherpackage'), true)) $type = 'basic495';
+        // channel_type is a legacy/internal field. The public lineup uses the category's Product_type.
+        // Preserve it on edits instead of exposing a second, conflicting plan control.
+        $type = $existing_channel && property_exists($existing_channel, 'channel_type') ? $existing_channel->channel_type : 'basic495';
+        if ($type !== null && !in_array($type, array('basic495','basicplus','addons','otherpackage'), true)) $type = 'basic495';
         $this->content_admin->channel_save($id, array(
             'category' => $category,
             'channel_type' => $type,
-            'channel_no' => max(0, (int) $this->input->post('channel_no')),
+            'channel_no' => $channel_no,
             'name' => trim(strip_tags((string) $this->input->post('name', FALSE))),
             'navlink' => $navlink,
             'price' => $this->input->post('price', TRUE),
@@ -895,7 +1112,7 @@ class Modern_admin extends CI_Controller
             'img' => $this->input->post('img', TRUE),
         ));
         $this->flash_success($id ? 'Channel updated.' : 'Channel added.');
-        redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page);
+        redirect('admin/channels?view=categories&manage_channels=' . $category);
     }
 
     public function channel_delete($id)
@@ -905,16 +1122,20 @@ class Modern_admin extends CI_Controller
         if (!$item) show_404();
         $category = (int) $item->category;
         $return_page = max(1, (int) $this->input->get('page'));
+        $return_view = $this->input->get('view', TRUE) === 'categories' ? 'categories' : 'channels';
+        $manage_category_id = (int) $this->input->get('manage_channels');
         $this->content_admin->channel_delete($id);
         $this->flash_success('Channel deleted.');
-        redirect('admin/channels?view=channels&category=' . $category . '&page=' . $return_page);
+        if ($manage_category_id === $category) redirect('admin/channels?view=categories&manage_channels=' . $category . '&page=' . $return_page);
+        redirect('admin/channels?view=' . $return_view . '&category=' . $category . '&page=' . $return_page);
     }
 
     public function package_save()
     {
         $this->require_post();
         $id = (int) $this->input->post('id');
-        if ($id && !$this->content_admin->package_find($id)) show_404();
+        $existing = $id ? $this->content_admin->package_find($id) : null;
+        if ($id && !$existing) show_404();
         $this->form_validation->set_rules('package_name', 'Package name', 'trim|required|max_length[100]');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
@@ -922,8 +1143,14 @@ class Modern_admin extends CI_Controller
         }
         $type = $this->input->post('service_type');
         if (!in_array($type, array('cabletv','bundle','internet',''), true)) $type = '';
+        $package_name = trim((string) $this->input->post('package_name', TRUE));
+        if ($this->admin_identity_changed($existing, array('service_type' => $type, 'package_name' => $package_name))
+            && $this->content_admin->package_exists($type, $package_name, $id)) {
+            $this->flash_error('This package name is already in use for the selected service type.');
+            redirect('admin/catalog' . ($id ? '?edit_package=' . $id : ''));
+        }
         $data = array(
-            'package_name' => $this->input->post('package_name', TRUE),
+            'package_name' => $package_name,
             'service_type' => $type,
         );
         $optional = array(
@@ -958,6 +1185,12 @@ class Modern_admin extends CI_Controller
             $this->flash_error(validation_errors(' ', ' '));
             redirect('admin/catalog' . ($id ? '?edit_flyer=' . $id : ''));
         }
+        $product_type = max(0, (int) $this->input->post('Product_type'));
+        if ($this->admin_identity_changed($existing, array('Product_type' => $product_type))
+            && $this->content_admin->cabletv_plan_exists($product_type, $id)) {
+            $this->flash_error('A Cable TV flyer already exists for this cable plan. Edit that flyer instead.');
+            redirect('admin/catalog' . ($id ? '?edit_flyer=' . $id : ''));
+        }
         $image = $existing ? $existing->img_name_bg : '';
         if (!empty($_FILES['flyer_image']['name'])) {
             $image = $this->save_upload('flyer_image', 'assets/img/cabletv/', 'gif|jpg|jpeg|png', 10000, $image);
@@ -967,7 +1200,7 @@ class Modern_admin extends CI_Controller
             redirect('admin/catalog');
         }
         $this->content_admin->cabletv_save($id, array(
-            'Product_type' => max(0, (int) $this->input->post('Product_type')),
+            'Product_type' => $product_type,
             'img_name_bg' => $image,
             'display' => $this->input->post('display') ? 1 : 0,
         ));
@@ -988,15 +1221,41 @@ class Modern_admin extends CI_Controller
     public function payment_partners()
     {
         $edit_id = (int) $this->input->get('edit');
+        $adding = $this->input->get('add') === '1';
         $search = trim((string) $this->input->get('search', TRUE));
         $category = $this->validated_filter('category', array('bank', 'payment-center', 'e-wallet', 'other'));
         $status = $this->validated_filter('status', array('live', 'hidden'));
         $total = $this->content_admin->payment_partners_count($search, $category, $status);
-        $pagination = $this->pagination_state($total, 'admin/payment-partners', array('search' => $search, 'category' => $category, 'status' => $status), 'payment partners');
+        $pagination = $this->pagination_state($total, 'admin/payment-partners', array('search' => $search, 'category' => $category, 'status' => $status), 'payment facilities');
+
+        // Payment facilities are primarily managed as a visual grid. Show the
+        // full current Cablelink set by default instead of splitting the cards
+        // across multiple pages. The standard per-page selector still works.
+        if (!$this->input->get('per_page')) {
+            $pagination['per_page'] = 50;
+            $pagination['total_pages'] = max(1, (int) ceil($total / 50));
+            $pagination['page'] = min($pagination['page'], $pagination['total_pages']);
+            $pagination['offset'] = ($pagination['page'] - 1) * 50;
+            $pagination['query']['per_page'] = 50;
+        }
+
+        $editing = $edit_id ? $this->content_admin->payment_partner_find($edit_id) : null;
+        $editing_sections = $editing ? $this->content_admin->payment_partner_instruction_sections($edit_id) : array();
+        if ($editing && !$editing_sections) {
+            $editing_sections = payment_instruction_sections_from_content($editing->instructions);
+        }
+        if (!$editing_sections) $editing_sections = payment_instruction_empty_sections();
+        if (!$editing) {
+            $editing_sections['otc']['enabled'] = 1;
+            $editing_sections['otc']['content'] = '';
+        }
+
         $this->render('payment_partners', array(
-            'page_title' => 'Payment Partners',
+            'page_title' => 'Payment Facilities',
             'items' => $this->content_admin->payment_partners_paginated($pagination['per_page'], $pagination['offset'], $search, $category, $status),
-            'editing' => $edit_id ? $this->content_admin->payment_partner_find($edit_id) : null,
+            'editing' => $editing,
+            'adding' => $adding,
+            'editing_sections' => $editing_sections,
             'search' => $search,
             'category_filter' => $category,
             'status_filter' => $status,
@@ -1015,6 +1274,12 @@ class Modern_admin extends CI_Controller
             $this->flash_error(validation_errors(' ', ' '));
             redirect('admin/payment-partners' . ($id ? '?edit=' . $id : ''));
         }
+        $slug = trim((string) $this->input->post('slug', TRUE));
+        if ($this->admin_identity_changed($existing, array('slug' => $slug))
+            && $this->content_admin->payment_partner_slug_exists($slug, $id)) {
+            $this->flash_error('This payment facility slug is already in use. Choose a different slug.');
+            redirect('admin/payment-partners' . ($id ? '?edit=' . $id : ''));
+        }
         $logo = $existing ? (string) $existing->logo : '';
         if (!empty($_FILES['logo_file']['name'])) {
             $logo = $this->save_upload('logo_file', 'assets/modern/remittance/', 'gif|jpg|jpeg|png|webp|svg', 5000, $logo);
@@ -1025,17 +1290,27 @@ class Modern_admin extends CI_Controller
         }
         $category = trim((string)$this->input->post('category', TRUE));
         if (!in_array($category, array('bank','payment-center','e-wallet','other'), true)) $category = 'payment-center';
-        $this->content_admin->payment_partner_save($id, array(
+
+        $posted_sections = $this->input->post('payment_sections', FALSE);
+        $normalized_sections = payment_instruction_normalize_sections(is_array($posted_sections) ? $posted_sections : array());
+        $display_order = $existing ? (int) $existing->display_order : $this->content_admin->payment_partner_next_display_order();
+
+        $saved = $this->content_admin->payment_partner_save_with_sections($id, array(
             'name' => trim((string)$this->input->post('name', TRUE)),
-            'slug' => trim((string)$this->input->post('slug', TRUE)),
+            'slug' => $slug,
             'category' => $category,
             'logo' => $logo,
-            'instructions' => (string)$this->input->post('instructions', FALSE),
             'url' => trim((string)$this->input->post('url', TRUE)),
             'display' => $this->input->post('display') ? 1 : 0,
-            'display_order' => (int)$this->input->post('display_order'),
-        ));
-        $this->flash_success($id ? 'Payment partner updated.' : 'Payment partner added.');
+            // Ordering is intentionally no longer exposed in the client editor.
+            // Keep current ordering for existing records and append new records.
+            'display_order' => $display_order,
+        ), $normalized_sections);
+        if (!$saved) {
+            $this->flash_error('The payment facility could not be saved. Please try again.');
+            redirect('admin/payment-partners' . ($id ? '?edit=' . $id : ''));
+        }
+        $this->flash_success($id ? 'Payment facility updated.' : 'Payment facility added.');
         redirect('admin/payment-partners');
     }
 
@@ -1045,8 +1320,21 @@ class Modern_admin extends CI_Controller
         $item = $this->content_admin->payment_partner_find($id);
         if (!$item) show_404();
         $this->content_admin->payment_partner_save($id, array('display' => $item->display ? 0 : 1));
-        $this->flash_success('Payment partner visibility updated.');
+        $this->flash_success('Payment facility visibility updated.');
         redirect('admin/payment-partners');
+    }
+
+    public function payment_partner_reorder()
+    {
+        $this->require_post();
+        $order = $this->input->post('order');
+        $saved = is_array($order) && $this->content_admin->payment_partner_reorder($order);
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode(array(
+                'success' => (bool) $saved,
+                'message' => $saved ? 'Payment facility order saved.' : 'Unable to save the payment facility order. Refresh and try again.',
+            )));
     }
 
     public function payment_partner_delete($id)
@@ -1054,7 +1342,7 @@ class Modern_admin extends CI_Controller
         $this->require_post();
         if (!$this->content_admin->payment_partner_find($id)) show_404();
         $this->content_admin->payment_partner_delete($id);
-        $this->flash_success('Payment partner deleted.');
+        $this->flash_success('Payment facility deleted.');
         redirect('admin/payment-partners');
     }
 
@@ -1088,10 +1376,17 @@ class Modern_admin extends CI_Controller
     {
         $this->require_post();
         $id = (int)$this->input->post('id');
-        if ($id && !$this->content_admin->service_area_find($id)) show_404();
+        $existing = $id ? $this->content_admin->service_area_find($id) : null;
+        if ($id && !$existing) show_404();
         $this->form_validation->set_rules('name', 'Area name', 'trim|required|max_length[100]');
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
+            redirect('admin/service-areas' . ($id ? '?edit=' . $id : ''));
+        }
+        $area_name = trim((string)$this->input->post('name', TRUE));
+        if ($this->admin_identity_changed($existing, array('name' => $area_name))
+            && $this->content_admin->service_area_name_exists($area_name, $id)) {
+            $this->flash_error('A service area with this name already exists.');
             redirect('admin/service-areas' . ($id ? '?edit=' . $id : ''));
         }
         $dwelling = (string)$this->input->post('dwelling_type');
@@ -1099,7 +1394,7 @@ class Modern_admin extends CI_Controller
         $rate = (string)$this->input->post('type_of_new_rate');
         if (!in_array($rate, array('entire','selected'), true)) $rate = 'entire';
         $data = array(
-            'name' => trim((string)$this->input->post('name', TRUE)),
+            'name' => $area_name,
             'dwelling_type' => $dwelling,
             'type_of_new_rate' => $rate,
         );
@@ -1138,8 +1433,16 @@ class Modern_admin extends CI_Controller
         if (!$this->form_validation->run()) {
             $this->flash_error(validation_errors(' ', ' '));
         } else {
-            $this->content_admin->service_subarea_save($id, array('area_id'=>$area_id,'name'=>trim((string)$this->input->post('name', TRUE))));
-            $this->flash_success($id ? 'Sub-area updated.' : 'Sub-area added.');
+            $existing = $id ? $this->content_admin->service_subarea_find($id, $area_id) : null;
+            if ($id && !$existing) show_404();
+            $subarea_name = trim((string)$this->input->post('name', TRUE));
+            if ($this->admin_identity_changed($existing, array('area_id' => $area_id, 'name' => $subarea_name))
+                && $this->content_admin->service_subarea_name_exists($area_id, $subarea_name, $id)) {
+                $this->flash_error('This sub-area already exists within the selected service area.');
+            } else {
+                $this->content_admin->service_subarea_save($id, array('area_id'=>$area_id,'name'=>$subarea_name));
+                $this->flash_success($id ? 'Sub-area updated.' : 'Sub-area added.');
+            }
         }
         redirect('admin/service-areas?subareas=' . $area_id);
     }
@@ -1371,7 +1674,7 @@ class Modern_admin extends CI_Controller
             'advisories' => 'Publish customer notices and their detail paragraphs.',
             'channels' => 'Manage channel categories and the paginated Cablelink lineup.',
             'catalog' => 'Maintain plans, pricing metadata and Cable TV flyer records.',
-            'payment_partners' => 'Manage payment facilities, instructions, links and visibility.',
+            'payment_partners' => 'Visually edit payment facilities, payment types, instructions, links and visibility.',
             'service_areas' => 'Maintain coverage areas, availability and selected sub-areas.',
             'privacy' => 'Edit the Privacy Notice displayed by the modern public website.',
         );
@@ -1386,7 +1689,7 @@ class Modern_admin extends CI_Controller
             'advisories' => array(array('label' => 'Add advisory', 'drawer' => 'advisory-editor', 'icon' => 'plus', 'primary' => true)),
             'channels' => array(array('label' => 'Add category', 'drawer' => 'channel-category-editor', 'icon' => 'plus'), array('label' => 'Add channel', 'drawer' => 'channel-editor', 'icon' => 'plus', 'primary' => true)),
             'catalog' => array(array('label' => 'Add flyer', 'drawer' => 'flyer-editor', 'icon' => 'plus'), array('label' => 'Add plan', 'drawer' => 'package-editor', 'icon' => 'plus', 'primary' => true)),
-            'payment_partners' => array(array('label' => 'Add partner', 'drawer' => 'payment-partner-editor', 'icon' => 'plus', 'primary' => true)),
+            'payment_partners' => array(array('label' => 'Add facility', 'url' => site_url('admin/payment-partners') . '?add=1', 'icon' => 'plus', 'primary' => true)),
             'service_areas' => array(array('label' => 'Add service area', 'drawer' => 'service-area-editor', 'icon' => 'plus', 'primary' => true)),
             'privacy' => array(),
         );

@@ -9,7 +9,7 @@ $status_filter = isset($status_filter) ? $status_filter : '';
   <form class="ma-toolbar" method="get" action="<?php echo site_url('admin/tvc'); ?>">
     <label class="ma-toolbar-field"><span class="sr-only">Search TVCs</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search video filenames..."></label>
     <label class="ma-toolbar-field"><span class="sr-only">Filter by status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Published</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
-    <div class="ma-toolbar-actions"><button class="ma-btn" type="submit">Filter</button><?php if ($search !== '' || $status_filter !== ''): ?><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/tvc'); ?>">Clear</a><?php endif; ?></div>
+    <?php if ($search !== '' || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/tvc'); ?>">Clear</a></div><?php endif; ?>
   </form>
   <?php if (!$items): ?><p class="ma-empty">No TVC records match this view.</p><?php else: ?>
   <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Type</th><th>Commercial</th><th>Video file</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>

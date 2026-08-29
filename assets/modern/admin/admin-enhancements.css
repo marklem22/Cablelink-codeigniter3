@@ -12,6 +12,165 @@
   box-shadow: 0 1px 2px rgba(15,23,42,.04);
 }
 
+.ma-tabs-compact {
+  display: inline-flex !important;
+  width: fit-content !important;
+  max-width: 100%;
+}
+
+.ma-channel-tabs { margin-bottom: 0 !important; }
+
+.ma-channel-manage-head { align-items: center; }
+.ma-channel-manage-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .75rem;
+}
+
+.ma-nav-sub {
+  display: grid;
+  gap: .25rem;
+  margin: .35rem .75rem .6rem 2.15rem;
+  padding-left: .75rem;
+  border-left: 1px solid rgba(191, 219, 254, .24);
+  transform-origin: top left;
+  animation: ma-nav-sub-reveal 180ms ease-out both;
+}
+
+.ma-nav .ma-nav-sub a {
+  min-height: 2rem;
+  padding: .4rem .55rem;
+  color: rgba(219, 234, 254, .76);
+  font-size: .75rem;
+}
+
+.ma-nav .ma-nav-sub a.active {
+  background: rgba(147, 197, 253, .16);
+  color: #fff;
+  box-shadow: none;
+}
+
+.ma-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+}
+
+.ma-table-sort:hover { color: #0755b7; }
+.ma-table-sort span { color: #8ea0b7; font-size: .875em; }
+.ma-table-sort__label { color: inherit !important; }
+.ma-table-sort__indicator { min-width: .75rem; text-align: center; }
+
+@keyframes ma-nav-sub-reveal {
+  from { opacity: 0; transform: translateY(-.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ma-toolbar-actions {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+/* Page-level actions align with the page title, not the description beneath it. */
+@media (min-width: 1024px) {
+  .ma-page-header { align-items: flex-start; }
+  .ma-page-header .ma-page-actions {
+    align-self: flex-start;
+    margin-top: 1rem;
+  }
+}
+
+/* Shared list filters: keep search on the left and compact selects together on the right. */
+.ma-toolbar:not(.ma-channel-toolbar) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: .75rem;
+}
+
+.ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field {
+  flex: 0 1 12.5rem;
+  width: 12.5rem;
+  min-width: 0;
+  max-width: 12.5rem;
+}
+
+.ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field:first-child {
+  flex: 1 1 17rem;
+  width: auto;
+  max-width: 24rem;
+  margin-right: auto;
+}
+
+.ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field select,
+.ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field input {
+  width: 100%;
+}
+
+.ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-actions {
+  flex: 0 0 auto;
+}
+
+.ma-toolbar-actions .ma-toolbar-plan-filter {
+  display: grid;
+  flex: 0 0 18rem;
+  width: 18rem;
+  max-width: none;
+  gap: .35rem;
+}
+
+.ma-toolbar-filter-label {
+  color: #475569;
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1rem;
+}
+
+/* Keep the Channel Lineup search and selector aligned as a matched filter pair. */
+.ma-channel-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: .75rem;
+  align-items: end;
+  margin: 1.25rem 0 1rem !important;
+}
+
+.ma-channel-toolbar .ma-toolbar-search-filter,
+.ma-channel-toolbar .ma-toolbar-plan-filter {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+  gap: .35rem;
+}
+
+.ma-channel-toolbar .ma-channel-filter-cluster,
+.ma-channel-toolbar .ma-channel-create-actions {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: end;
+  gap: .5rem;
+}
+
+.ma-channel-toolbar .ma-toolbar-plan-filter {
+  flex: 0 0 13rem;
+  width: 13rem;
+}
+
+.ma-channel-toolbar .ma-toolbar-search-filter {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  margin-left: auto;
+}
+
 .ma-tab {
   display: inline-flex;
   align-items: center;
@@ -69,8 +228,30 @@ body.ma-drawer-open { overflow: hidden; }
 
 @media (max-width: 640px) {
   .ma-tabs { display: flex; width: 100%; }
+  .ma-tabs-compact { width: 100% !important; }
   .ma-tab { flex: 1 1 0; }
+  .ma-toolbar-actions { flex-wrap: wrap; }
+  .ma-toolbar:not(.ma-channel-toolbar) { flex-wrap: wrap; }
+  .ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field,
+  .ma-toolbar:not(.ma-channel-toolbar) .ma-toolbar-field:first-child {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .ma-toolbar-actions .ma-toolbar-plan-filter { flex: 1 1 100%; width: 100%; max-width: none; }
+  .ma-channel-toolbar { flex-wrap: wrap; }
+  .ma-channel-toolbar .ma-channel-filter-cluster,
+  .ma-channel-toolbar .ma-channel-create-actions { flex-wrap: wrap; }
+  .ma-channel-manage-actions { width: 100%; flex-wrap: wrap; }
+  .ma-channel-toolbar .ma-toolbar-plan-filter,
+  .ma-channel-toolbar .ma-toolbar-search-filter { flex: 1 1 100%; width: 100%; max-width: none; margin-left: 0; }
   .ma-subarea-list .ma-answer-row { align-items: flex-start; }
+}
+
+@media (min-width: 1024px) {
+  .ma-sidebar-collapsed .ma-nav-sub { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -82,6 +263,7 @@ body.ma-drawer-open { overflow: hidden; }
     transform: none !important;
     opacity: 1 !important;
   }
+  .ma-nav-sub { animation: none; }
 }
 
 /* Centered admin modal variant. Reuses the existing drawer open/close API so
@@ -132,6 +314,103 @@ body.ma-drawer-open { overflow: hidden; }
   animation: ma-modal-enter 180ms cubic-bezier(.2,.7,.2,1) both;
 }
 
+/* Short two-field editors should not inherit the width of full content forms. */
+.ma-modal-compact .ma-drawer-panel.ma-modal-panel {
+  width: min(560px, calc(100vw - 2rem)) !important;
+  max-width: 560px !important;
+}
+
+/* Office editors pair the editable record with a live geographic preview. */
+.ma-modal.ma-modal-office-editor .ma-drawer-panel.ma-modal-panel {
+  width: min(1100px, calc(100vw - 2rem)) !important;
+  max-width: 1100px !important;
+}
+
+.ma-office-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(300px, .92fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.ma-office-editor-controls { min-width: 0; }
+
+.ma-office-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .75rem;
+  margin-top: 1.25rem;
+}
+
+.ma-office-editor-actions .ma-btn { width: auto; min-width: 8.5rem; }
+.ma-office-editor-actions .ma-btn:disabled {
+  cursor: not-allowed;
+  border-color: #cbd5e1;
+  background: #cbd5e1;
+  color: #64748b;
+  box-shadow: none;
+  opacity: .72;
+}
+
+/* Shared editor actions: every add/edit form keeps Cancel and Save together
+   and makes an unchanged save control clearly unavailable. */
+.ma-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1.25rem;
+}
+
+.ma-editor-actions .ma-btn { width: auto; min-width: 8.5rem; }
+.ma-editor-actions .ma-btn[type="submit"]:disabled,
+.ma-modal-footer .ma-btn[type="submit"]:disabled,
+.pfe-settings-actions .ma-btn[type="submit"]:disabled,
+.pve__inspector-actions .pve__button[type="submit"]:disabled {
+  cursor: not-allowed;
+  border-color: #cbd5e1;
+  background: #cbd5e1;
+  color: #64748b;
+  box-shadow: none;
+  opacity: .72;
+}
+
+.ma-answer-editor-field { display: grid; gap: .45rem; }
+.ma-answer-editor-field > small { color: #64748b; font-size: .78rem; line-height: 1.45; }
+.ma-answer-link-tools { display: flex; align-items: end; gap: .75rem; }
+.ma-answer-link-tools label { display: grid; flex: 1 1 16rem; gap: .35rem; margin: 0; }
+.ma-answer-link-tools label input { width: 100%; }
+.ma-answer-link-tools .ma-btn { flex: 0 0 auto; min-height: 2.55rem; white-space: nowrap; }
+
+.ma-office-map-preview-card {
+  overflow: hidden;
+  border: 1px solid #dbe5f0;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(15, 39, 71, .08);
+}
+
+.ma-office-map-preview-head { padding: 1rem 1rem .8rem; }
+.ma-office-map-preview-head h3 { margin: .2rem 0 0; color: #0f2747; font-size: 1rem; line-height: 1.35; }
+.ma-office-map-preview-map { height: 300px; background: #e8f1fb; }
+.ma-office-map-preview-summary { padding: 1rem; }
+.ma-office-map-preview-summary strong { display: block; margin-top: .22rem; color: #0f2747; font-size: .95rem; line-height: 1.35; }
+.ma-office-map-preview-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-top: .85rem; }
+.ma-office-map-preview-details span { display: block; color: #0755b7; font-size: .67rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.ma-office-map-preview-details p { margin: .28rem 0 0; color: #64748b; font-size: .8rem; line-height: 1.45; }
+.ma-office-map-preview-summary small { display: block; margin-top: .75rem; color: #0755b7; font-size: .75rem; line-height: 1.35; }
+.ma-office-coordinate-help { margin: -.2rem 0 0; color: #64748b; font-size: .78rem; line-height: 1.45; }
+
+@media (max-width: 860px) {
+  .ma-office-editor-layout { grid-template-columns: 1fr; }
+  .ma-office-map-preview-map { height: 250px; }
+  .ma-office-map-preview-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 440px) {
+  .ma-office-map-preview-details { grid-template-columns: 1fr; }
+}
+
 .ma-modal-form {
   min-height: 0;
   display: flex;
@@ -164,6 +443,13 @@ body.ma-drawer-open { overflow: hidden; }
   gap: 1.25rem;
   background: #f8fafc;
 }
+
+/* Keep long category channel lists scrollable without a visible scrollbar. */
+.ma-modal-channel-manager .ma-modal-body {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.ma-modal-channel-manager .ma-modal-body::-webkit-scrollbar { width: 0; height: 0; }
 
 .ma-modal-footer {
   flex: 0 0 auto;
@@ -274,11 +560,78 @@ body.ma-drawer-open { overflow: hidden; }
   .ma-field-span-2 { grid-column: auto; }
   .ma-form-section-head { flex-direction: column; }
   .ma-form-section-head .ma-btn { width: 100%; justify-content: center; }
-  .ma-modal-footer .ma-btn { flex: 1 1 0; justify-content: center; }
+  .ma-modal-footer .ma-btn,
+  .ma-editor-actions .ma-btn { flex: 1 1 0; justify-content: center; }
+  .ma-answer-link-tools { align-items: stretch; flex-direction: column; }
+  .ma-answer-link-tools .ma-btn { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ma-modal .ma-drawer-panel.ma-modal-panel { animation: none !important; }
+}
+
+/* Shared confirmation dialog used by all state-changing admin actions. */
+body.ma-confirm-open { overflow: hidden; }
+.ma-confirm[hidden] { display: none !important; }
+.ma-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.ma-confirm__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgba(15, 32, 58, .5);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  cursor: default;
+}
+.ma-confirm__panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 25rem);
+  padding: 1.5rem;
+  border: 1px solid #d7e2ef;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(15, 39, 71, .28);
+  animation: ma-confirm-enter 160ms cubic-bezier(.2,.7,.2,1) both;
+}
+.ma-confirm__panel h2 {
+  margin: .2rem 0 .45rem;
+  color: #12213b;
+  font-size: 1.2rem;
+}
+.ma-confirm__message {
+  margin: 0;
+  color: #5c6f8b;
+  font-size: .925rem;
+  line-height: 1.55;
+}
+.ma-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .65rem;
+  margin-top: 1.4rem;
+}
+.ma-confirm__actions .ma-btn { min-width: 7.5rem; justify-content: center; }
+@keyframes ma-confirm-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 480px) {
+  .ma-confirm { padding: .75rem; }
+  .ma-confirm__panel { padding: 1.25rem; }
+  .ma-confirm__actions .ma-btn { flex: 1 1 0; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-confirm__panel { animation: none; }
 }
 
 /* Ensure the careers modal controls remain consistent even on installations
@@ -779,11 +1132,12 @@ body.ma-drawer-open { overflow: hidden; }
   }
 }
 
-/* FAQ answer entry form: separate right-side modal above the answer library. */
+/* FAQ answer entry form: compact centered modal above the answer library. */
 .ma-faq-answer-section-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  margin-bottom: 0;
 }
 
 .ma-faq-answer-section-head .ma-count {
@@ -797,13 +1151,17 @@ body.ma-drawer-open { overflow: hidden; }
 .ma-faq-answer-add {
   grid-column: 1 / -1;
   justify-self: start;
-  margin-top: .75rem;
+  margin-top: .25rem;
+}
+
+.ma-faq-answer-section-head + .ma-mini-list {
+  margin-top: .5rem;
 }
 
 .ma-modal.ma-modal-sidecar {
   z-index: 100 !important;
-  place-items: center end !important;
-  padding: 1rem 1.5rem !important;
+  place-items: center !important;
+  padding: 1rem !important;
 }
 
 .ma-modal-sidecar .ma-modal-backdrop {

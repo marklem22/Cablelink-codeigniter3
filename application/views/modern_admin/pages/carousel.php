@@ -10,7 +10,7 @@ $status_filter = isset($status_filter) ? $status_filter : '';
     <form class="ma-toolbar" method="get" action="<?php echo site_url('admin/carousel'); ?>">
       <label class="ma-toolbar-field"><span class="sr-only">Search slides</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search slides..."></label>
       <label class="ma-toolbar-field"><span class="sr-only">Filter by status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Published</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
-      <div class="ma-toolbar-actions"><button class="ma-btn" type="submit">Filter</button><?php if ($search !== '' || $status_filter !== ''): ?><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/carousel'); ?>">Clear</a><?php endif; ?></div>
+      <?php if ($search !== '' || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/carousel'); ?>">Clear</a></div><?php endif; ?>
     </form>
     <span class="ma-count"><?php echo (int)$pagination['total']; ?> records</span>
   </div>
@@ -38,7 +38,7 @@ $status_filter = isset($status_filter) ? $status_filter : '';
       <label><span>Name *</span><input name="name" maxlength="50" required value="<?php echo $e ? html_escape($e->name) : ''; ?>"></label>
       <label><span>Title</span><input name="title" maxlength="100" value="<?php echo $e ? html_escape($e->title) : ''; ?>"></label>
       <div class="ma-field-row"><label><span>Display order *</span><input name="display_order" type="number" required min="0" value="<?php echo $e ? (int)$e->display_order : 0; ?>"></label><label><span>Open link in</span><select name="banner_link_target"><option value="_self"<?php echo !$e || $e->banner_link_target !== '_blank' ? ' selected' : ''; ?>>Same tab</option><option value="_blank"<?php echo $e && $e->banner_link_target === '_blank' ? ' selected' : ''; ?>>New tab</option></select></label></div>
-      <label><span>Banner link</span><input name="banner_link" placeholder="plans or https://example.com" value="<?php echo $e ? html_escape($e->banner_link) : ''; ?>"><small>Relative links use CodeIgniter routes. Full HTTPS links stay external.</small></label>
+      <label><span>Banner link</span><input name="banner_link" placeholder="plans or www.example.com" value="<?php echo $e ? html_escape($e->banner_link) : ''; ?>"><small>Relative links use CodeIgniter routes. Website domains are opened as external HTTPS links.</small></label>
     </section>
     <section class="ma-editor-tab-panel" id="carousel-panel-media" role="tabpanel" data-admin-panel="media" hidden>
       <label><span>Desktop image <?php echo $e ? '' : '*'; ?></span><input type="file" name="desktop_image" accept="image/png,image/jpeg,image/gif" <?php echo $e ? '' : 'required'; ?>><?php if ($e && $e->img_name_bg): ?><small>Current: <?php echo html_escape($e->img_name_bg); ?></small><?php endif; ?></label>

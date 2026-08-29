@@ -134,7 +134,7 @@ class Apply_Now extends CI_Controller{
 		// rather than relying on permissive MySQL SQL modes. birth_date is made NULL
 		// by the CMS migration because the current application form does not request it.
 		$package_row = $this->db->select('ID')->from('packages')->where('package_name', $package)->limit(1)->get()->row_array();
-		$package_id = !empty($package_row['ID']) ? (int)$package_row['ID'] : 0;
+		$package_id = !empty($package_row['ID']) ? (int)$package_row['ID'] : NULL;
 		$application = array(
 			'service_type' => strtolower($service) === 'cabletv' ? 'cabletv' : 'internet',
 			'package_id' => $package_id,

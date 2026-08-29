@@ -107,6 +107,16 @@
 .office-details__field dd{margin:.35rem 0 0;color:var(--muted);font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
 .office-details__field a{color:var(--blue-primary);font-weight:700;text-decoration:none}
 .office-details__field a:hover,.office-details__field a:focus-visible{color:var(--orange-dark);text-decoration:underline}
+.office-details__actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin-top:var(--space-1)}
+.office-details__actions[hidden]{display:none}
+.office-details__action{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.9rem;padding:.7rem 1rem;border:1px solid var(--blue-primary);border-radius:12px;color:var(--blue-primary);background:var(--white);box-shadow:0 3px 10px rgba(0,70,176,.05);font-size:.82rem;font-weight:800;text-decoration:none;transition:transform .2s,box-shadow .2s,background .2s,color .2s,border-color .2s}
+.office-details__action svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
+.office-details__action:hover,.office-details__action:focus-visible{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,70,176,.16);text-decoration:none}
+.office-details__action--primary{color:var(--white);background:var(--blue-primary)}
+.office-details__action--primary:hover,.office-details__action--primary:focus-visible{color:var(--white);background:var(--blue-deep)}
+.office-details__action--map:hover,.office-details__action--map:focus-visible{color:var(--white);background:var(--blue-primary)}
+.office-details__action--street{border-color:var(--orange);color:var(--orange-dark)}
+.office-details__action--street:hover,.office-details__action--street:focus-visible{border-color:var(--orange);color:var(--white);background:var(--orange)}
 
 @media (max-width:1050px){
   .walkin-grid{grid-template-columns:1fr;gap:var(--space-4)}
@@ -114,6 +124,7 @@
   .map-panel__canvas{min-height:28.75rem}
   .office-details__fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .office-details__field--address{grid-column:1 / -1}
+  .office-details__actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
 @media (max-width:600px){
@@ -124,4 +135,5 @@
   .office-details{padding:var(--space-2)}
   .office-details__fields{grid-template-columns:1fr}
   .office-details__field--address{grid-column:auto}
+  .office-details__actions{grid-template-columns:1fr}
 }

@@ -47,7 +47,7 @@ $promo_is_external = function ($url) {
 <div class="hfc-body">
 <div class="hfc-cat"><?php echo html_escape($featured_promo->name); ?></div>
 <div class="hfc-title"><?php echo html_escape($featured_promo->title); ?></div>
-<div class="hfc-desc"><?php echo html_escape(character_limiter(trim((string) $featured_promo->public_detail), 180)); ?></div>
+<div class="hfc-desc"><?php echo html_escape(character_limiter(trim((string) $featured_promo->public_detail), 180, '…')); ?></div>
 <a class="hfc-cta" href="<?php echo html_escape($featured_action); ?>"<?php echo $promo_is_external($featured_action) ? ' target="_blank" rel="noopener"' : ''; ?>>View Offer <span aria-hidden="true" class="action-arrow"><svg viewBox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
 </div>
 </div>
@@ -97,7 +97,7 @@ $promo_is_external = function ($url) {
 
 <dialog aria-labelledby="promo-dialog-title" class="promo-dialog" id="promo-dialog">
 <button aria-label="Close promo details" class="promo-dialog__close" data-promo-dialog-close type="button">×</button>
-<div class="promo-dialog__layout"><div aria-hidden="true" class="promo-dialog__media" data-promo-dialog-media></div><div class="promo-dialog__content"><p class="promo-dialog__type" data-promo-dialog-type></p><h2 data-promo-dialog-title id="promo-dialog-title"></h2><p data-promo-dialog-detail></p><div class="promo-dialog__footer"><p class="promo-dialog__price" data-promo-dialog-price></p><a class="card-learn" data-promo-dialog-action></a></div></div></div>
+<div class="promo-dialog__layout"><div aria-hidden="true" class="promo-dialog__media" data-promo-dialog-media></div><div class="promo-dialog__content"><p class="promo-dialog__type" data-promo-dialog-type></p><h2 data-promo-dialog-title id="promo-dialog-title"></h2><p data-promo-dialog-detail></p><div class="promo-dialog__footer"><p class="promo-dialog__price" data-promo-dialog-price></p></div></div></div>
 </dialog>
 </main>
 <script>

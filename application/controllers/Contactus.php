@@ -67,6 +67,13 @@ class Contactus extends CI_Controller{
 	
 	function leave_message()
 	{
+		$this->output->set_content_type('application/json');
+		if(!$this->input->post()){
+			$this->output->set_status_header(405);
+			echo json_encode(array('ok' => FALSE, 'message' => 'This form only accepts submissions.'));
+			return;
+		}
+
 		if($this->input->post()){
 			$this->load->library('form_validation');
 			$inputs=array(
@@ -121,6 +128,7 @@ class Contactus extends CI_Controller{
 					$form_error[$input['field']]=form_error($input['field']);
 				}
 				echo json_encode($form_error);
+				return;
 			}else{
 				$message=array(
 					'name'			=>$this->input->post('name', TRUE),
@@ -131,16 +139,24 @@ class Contactus extends CI_Controller{
 					'contact_no'		=>$this->input->post('contact_no', TRUE),
 					'message'		=>$this->input->post('message', TRUE)
 				);
-				$leavemsg=$this->Contactus->insert_message($message);
-				$emailmsg=$this->send_email($message);
-				if($leavemsg && $emailmsg){
+				$leavemsg = $this->Contactus->insert_message($message);
+				$emailmsg = $leavemsg ? $this->send_email($message) : FALSE;
+				if($leavemsg){
 					$form_redirect=array(
 						'refresh_form'=>'contactus-form',
-						'reload_page'=>base_url().'contactus/success'
+						'email_sent'=>(bool)$emailmsg,
+						'message'=>$emailmsg
+							? 'Your message has been sent to Cablelink.'
+							: 'Your message was received. Email delivery is temporarily unavailable, but our team can access your saved message.'
 					);
 					echo json_encode($form_redirect);
 				}else{
-					show_404();
+					$this->output->set_status_header(500);
+					echo json_encode(array(
+						'ok' => FALSE,
+						'message' => 'We could not save your message right now. Please try again later or contact Customer Service directly.'
+					));
+					return;
 				}
 			}
 		}
@@ -160,44 +176,74 @@ class Contactus extends CI_Controller{
 	
 	function send_email($ContactData)
 	{
-		
 		$this->load->library('email');
-		$config = Array(
-				'protocol' 	=> 'smtp',
-				'smtp_host' => '103.5.63.75',//mail.cablelink.com.ph
-				'smtp_port' => 25,   
-				'mailtype'  => 'html',
-				'charset'   => 'utf-8',
-				'priority'	=> 1,
-				'wordwrap'	=> TRUE,
-				'newline'	=> "\r\n",
-				'crlf'		=> "\r\n"
-		);
+		$is_local = $this->is_local_request();
+
+		if ($is_local) {
+			$local_mail = $this->get_local_gmail_config();
+			if ($local_mail === FALSE) return FALSE;
+			$config = array(
+				'protocol' => 'smtp', 'smtp_host' => 'smtp.gmail.com', 'smtp_port' => 587,
+				'smtp_crypto' => 'tls', 'smtp_user' => $local_mail['smtp_user'],
+				'smtp_pass' => $local_mail['smtp_pass'], 'smtp_timeout' => 15,
+				'mailtype' => 'html', 'charset' => 'utf-8', 'priority' => 1,
+				'wordwrap' => TRUE, 'newline' => "\r\n", 'crlf' => "\r\n"
+			);
+			$recipient = $local_mail['recipient'];
+			$from_address = $local_mail['smtp_user'];
+			$from_name = 'Cablelink Website Test';
+		} else {
+			$config = array(
+				'protocol' => 'smtp', 'smtp_host' => '103.5.63.75', 'smtp_port' => 25,
+				'smtp_timeout' => 10, 'mailtype' => 'html', 'charset' => 'utf-8',
+				'priority' => 1, 'wordwrap' => TRUE, 'newline' => "\r\n", 'crlf' => "\r\n"
+			);
+			$recipient = 'customerservice@cablelink.com.ph';
+			$from_address = 'webmaster@cablelink.com.ph';
+			$from_name = 'cablelink.com.ph';
+		}
+
+		$sendData = '<ul style="list-style:none">';
+		foreach ($ContactData as $key => $input) {
+			$sendData .= '<li><strong><span style="min-width:100px">'
+				. html_escape(ucfirst(str_replace('_', ' ', $key)))
+				. '</span></strong> : ' . nl2br(html_escape($input)) . '</li>';
+		}
+		$sendData .= '</ul>';
+
 		$this->email->initialize($config);
-		
-		$sendData='<ul style="list-style:none">';
-		foreach($ContactData as $key=>$input){
-			$key=str_replace("_"," ",$key);
-			$sendData.='<li>
-							<strong><span style="min-width:100px">'.ucfirst($key).'</span></strong> : '.$input.'
-						</li>';
+		$this->email->clear(TRUE);
+		$this->email->from($from_address, $from_name);
+		$this->email->to($recipient);
+		if (!$is_local && stripos((string)$ContactData['subject'], '[TEST]') === 0) {
+			$this->email->bcc('lemuelmark649@gmail.com');
 		}
-		$sendData.='</ul>';
-		
-		$this->email->from('webmaster@cablelink.com.ph','cablelink.com.ph');
-		//$this->email->reply_to('webmaster@cablelink.com.ph','Adrian Causaren,Ronel Deita, Joann Moreno');
-		//$this->email->to('customerservice@cablelink.com.ph');
-
-		$this->email->to('customerservice@cablelink.com.ph');
-		//$this->email->subject('Message from Subscription Form');
-		//$this->email->bcc('mis@cablelink.com.ph, jpmoreno@cablelink.com.ph','masumaway@cablelink.com.ph');
-		//$this->email->to('jdfeliciano@cablelink.com.ph');
-
-		$this->email->subject($ContactData['name'].'('.$ContactData['subject'].')');
+		$this->email->reply_to($ContactData['email'], $ContactData['name']);
+		$this->email->subject(($is_local ? '[TEST] ' : '') . $ContactData['name'] . '(' . $ContactData['subject'] . ')');
 		$this->email->message($sendData);
-		$send=$this->email->send();
-		if($send){
-			return TRUE;
-		}
+		return (bool)$this->email->send(FALSE);
+	}
+
+	private function get_local_gmail_config()
+	{
+		$config_path = trim((string)getenv('CABLELINK_LOCAL_EMAIL_CONFIG'));
+		if ($config_path === '') $config_path = dirname(dirname(FCPATH)) . DIRECTORY_SEPARATOR . 'cablelink_local_email.php';
+		if (!is_file($config_path)) return FALSE;
+		$settings = include $config_path;
+		if (!is_array($settings)) return FALSE;
+		$user = trim((string)(isset($settings['smtp_user']) ? $settings['smtp_user'] : ''));
+		$pass = preg_replace('/\s+/', '', (string)(isset($settings['smtp_pass']) ? $settings['smtp_pass'] : ''));
+		$recipient = trim((string)(isset($settings['recipient']) ? $settings['recipient'] : 'lemuelmark649@gmail.com'));
+		if ($user === '' || $pass === '' || !filter_var($user, FILTER_VALIDATE_EMAIL) || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) return FALSE;
+		return array('smtp_user' => $user, 'smtp_pass' => $pass, 'recipient' => $recipient);
+	}
+
+	private function is_local_request()
+	{
+		$host = strtolower(trim((string)$this->input->server('HTTP_HOST', TRUE)));
+		$host = preg_replace('/:\\d+$/', '', $host);
+		return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1'
+			|| preg_match('/^192\\.168\\./', $host) || preg_match('/^10\\./', $host)
+			|| preg_match('/^172\\.(1[6-9]|2[0-9]|3[01])\\./', $host);
 	}
 }

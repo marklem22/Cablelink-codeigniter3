@@ -6,7 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?php echo html_escape($page_title); ?> &mdash; Cablelink Admin</title>
 <link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin.css?v=20260827-admin-system'); ?>">
-<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260828-flat-toolbar'); ?>">
+<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260829-page-actions'); ?>">
+<?php if (isset($content_view) && $content_view === 'modern_admin/pages/offices'): ?>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<?php endif; ?>
 <style>
 /* Same Cablelink logo typeface and proportions used by the public website. */
 @font-face{
@@ -52,11 +55,27 @@
 <main class="ma-content"><div class="ma-page-stack">
 <?php $this->load->view('modern_admin/partials/page_header'); ?>
 <?php if ($this->session->flashdata('admin_success')): ?><div class="ma-alert ma-alert-success"><?php echo html_escape($this->session->flashdata('admin_success')); ?></div><?php endif; ?>
-<?php if ($this->session->flashdata('admin_error')): ?><div class="ma-alert ma-alert-error"><?php echo html_escape($this->session->flashdata('admin_error')); ?></div><?php endif; ?>
+<?php if ($this->session->flashdata('admin_error')): ?><div class="ma-alert ma-alert-error" data-admin-error-notice><?php echo html_escape($this->session->flashdata('admin_error')); ?></div><?php endif; ?>
 <div class="ma-page-content"><?php $this->load->view($content_view); ?></div>
 </div></main>
 </div>
 </div>
-<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260828-faq-sidecar'); ?>"></script>
+<div class="ma-confirm" id="admin-action-confirm" aria-hidden="true" hidden>
+  <button class="ma-confirm__backdrop" type="button" data-admin-confirm-cancel tabindex="-1" aria-label="Cancel"></button>
+  <section class="ma-confirm__panel" role="dialog" aria-modal="true" aria-labelledby="admin-action-confirm-title" aria-describedby="admin-action-confirm-message">
+    <p class="ma-kicker" data-admin-confirm-kicker>Confirm action</p>
+    <h2 id="admin-action-confirm-title" data-admin-confirm-title>Save changes?</h2>
+    <p class="ma-confirm__message" id="admin-action-confirm-message" data-admin-confirm-message>Your changes will be saved.</p>
+    <div class="ma-confirm__actions">
+      <button class="ma-btn ma-btn-secondary" type="button" data-admin-confirm-cancel>Cancel</button>
+      <button class="ma-btn ma-btn-primary" type="button" data-admin-confirm-approve>Save changes</button>
+    </div>
+  </section>
+</div>
+<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260829-stable-file-dirty-state'); ?>"></script>
+<?php if (isset($content_view) && $content_view === 'modern_admin/pages/offices'): ?>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="<?php echo base_url('assets/modern/admin/office-map-preview.js?v=20260829-office-single-discard'); ?>"></script>
+<?php endif; ?>
 </body>
 </html>

@@ -66,6 +66,9 @@
 <a class="mega-menu__title" href="<?php echo site_url('services'); ?>">Enterprise</a>
 </div>
 <p class="mega-menu__description">Final enterprise products and availability require client confirmation.</p>
+<ul class="mega-menu__links">
+<li><a href="<?php echo site_url('services'); ?>#enterprise-service-catalog">Contact Us</a></li>
+</ul>
 </div>
 <aside class="mega-menu__help">
 <div>
@@ -74,7 +77,7 @@
 <div class="mega-menu__help-actions">
 <!-- <a class="btn btn-secondary mega-menu__cta" data-config-link="messenger" target="_blank" rel="noopener noreferrer" hidden>Messenger</a>
                 <a class="btn btn-secondary mega-menu__cta" data-config-link="viber" target="_blank" rel="noopener noreferrer" hidden>Viber</a> -->
-<a class="btn btn-secondary mega-menu__cta" href="<?php echo site_url('services'); ?>#enterprise-service-catalog">Contact Us <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
+<a class="btn btn-secondary mega-menu__cta" href="<?php echo site_url('contact'); ?>">Contact Us <span aria-hidden="true" class="action-arrow"><svg viewbox="0 0 24 24"><line x1="5" x2="19" y1="12" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span></a>
 </div>
 </div>
 </aside>

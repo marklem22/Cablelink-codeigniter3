@@ -3,8 +3,7 @@ class Contactus_model extends CI_model{
 	
 	function insert_message($data)
 	{
-		$this->db->insert('message',$data);
-		return $this->db->insert_id();
+		return $this->db->insert('message', $data);
 	}
 	
 	function insert_captcha($data)

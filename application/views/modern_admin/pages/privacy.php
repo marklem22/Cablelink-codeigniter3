@@ -661,7 +661,7 @@ $privacy_icon_svg = function ($icon) {
 /* v3.9: editor actions live at the bottom of Section settings. */
 #privacy-visual-form{padding-bottom:0!important}
 .pve__inspector-actions{display:grid;gap:9px;padding-top:14px;border-top:1px solid #e3eaf1}
-.pve__inspector-actions-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pve__inspector-actions-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .pve__inspector-actions .pve__status{justify-self:start}
 .pve__inspector-actions .pve__button{min-height:40px;padding:9px 12px;font-family:"Montserrat",Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;line-height:1.2}
 @media(max-width:1180px) and (min-width:641px){
@@ -834,6 +834,7 @@ $privacy_icon_svg = function ($icon) {
              <input type="hidden" name="display" value="1">
              <div class="pve__inspector-actions-row">
                <a class="pve__button" target="_blank" rel="noopener" href="<?php echo site_url('privacy'); ?>">Preview</a>
+               <button class="pve__button" type="button" data-admin-editor-cancel>Cancel</button>
                <button class="pve__button pve__button--primary" type="submit">Save Changes</button>
              </div>
            </div>
@@ -1065,7 +1066,7 @@ $privacy_icon_svg = function ($icon) {
   visibleToggle.addEventListener('change',function(){if(!currentSection)return;var f=field(currentSection,'display');if(f)f.value=visibleToggle.checked?'1':'0';applySectionAppearance(currentSection);markDirty();});
   moveUp.addEventListener('click',function(){if(!currentSection)return;var prev=currentSection.previousElementSibling;if(prev){detailList.insertBefore(currentSection,prev);reindex();updateMoveButtons();markDirty();}});
   moveDown.addEventListener('click',function(){if(!currentSection)return;var next=currentSection.nextElementSibling;if(next){detailList.insertBefore(next,currentSection);reindex();updateMoveButtons();markDirty();}});
-  deleteButton.addEventListener('click',function(){if(!currentSection||currentSection.hasAttribute('data-protected'))return;syncSection(currentSection);var title=field(currentSection,'title');if(window.confirm('Delete "'+(title&&title.value?title.value:'this section')+'"? The deletion becomes permanent after you save.')){var remove=currentSection;setSelected(null);remove.remove();reindex();markDirty();}});
+  deleteButton.addEventListener('click',function(){if(!currentSection||currentSection.hasAttribute('data-protected'))return;syncSection(currentSection);var title=field(currentSection,'title');var label=title&&title.value?title.value:'this section';var remove=function(){setSelected(null);currentSection.remove();reindex();markDirty();};var options={title:'Remove section?',message:'Remove "'+label+'"? The deletion becomes permanent after you save.',confirmLabel:'Remove section',danger:true};if(window.CablelinkAdminConfirm){window.CablelinkAdminConfirm(options).then(function(approved){if(approved)remove();});}else if(window.confirm(options.message)){remove();}});
 
   addButton.addEventListener('click',function(){
     var fragment=document.importNode(template.content,true);var section=fragment.querySelector('[data-pve-section]');detailList.appendChild(fragment);var added=detailList.lastElementChild;wireSection(added);reindex();markDirty();var title=added.querySelector('[data-title-editor]');if(title){title.focus();document.execCommand('selectAll',false,null);}

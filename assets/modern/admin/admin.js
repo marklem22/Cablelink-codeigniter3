@@ -55,6 +55,7 @@
     drawer.setAttribute('aria-hidden', 'false');
     drawer.classList.add('is-open');
     body.classList.add('ma-drawer-open');
+    drawer.dispatchEvent(new CustomEvent('admin:drawer-open', { bubbles: true }));
 
     window.requestAnimationFrame(function () {
       var focusTarget = drawer.querySelector('input:not([type="hidden"]), select, textarea, button, a[href]');
@@ -65,15 +66,89 @@
   function closeDrawer(drawer) {
     drawer = getDrawer(drawer);
     if (!drawer) return;
+    var returnDrawerId = drawer.getAttribute('data-admin-drawer-return');
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     drawer.hidden = true;
+    var returnDrawer = returnDrawerId ? getDrawer(returnDrawerId) : null;
+    if (returnDrawer && returnDrawer !== drawer) {
+      openDrawer(returnDrawer);
+      return;
+    }
     if (!document.querySelector('[data-admin-drawer].is-open')) body.classList.remove('ma-drawer-open');
+  }
+
+  function showFaqLinkNotice(message) {
+    if (typeof window.CablelinkAdminConfirm === 'function') {
+      window.CablelinkAdminConfirm({
+        kicker: 'FAQ link',
+        title: 'Link could not be added',
+        message: message,
+        confirmLabel: 'Okay',
+        notice: true
+      });
+      return;
+    }
+    window.alert(message);
+  }
+
+  function normaliseFaqLink(value) {
+    value = String(value || '').trim();
+    if (value.charAt(0) === '/' || value.charAt(0) === '#') return value;
+    try {
+      var url = new URL(value);
+      return /^https?:$/.test(url.protocol) ? url.href : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function faqAnswerLinkText(value) {
+    return String(value).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function faqAnswerLinkAttribute(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
   // Delegation keeps modal controls functional when an editor is loaded in
   // place after the initial page render.
   document.addEventListener('click', function (event) {
+    var faqLinkButton = event.target.closest('[data-faq-answer-link]');
+    if (faqLinkButton) {
+      event.preventDefault();
+      var faqLinkForm = faqLinkButton.closest('form');
+      var answerField = faqLinkForm ? faqLinkForm.querySelector('[data-faq-answer-content]') : null;
+      var urlField = faqLinkForm ? faqLinkForm.querySelector('[data-faq-answer-link-url]') : null;
+      var linkUrl = normaliseFaqLink(urlField && urlField.value);
+      if (!answerField || !urlField) return;
+      if (!linkUrl) {
+        showFaqLinkNotice('Enter a valid internal page path such as /contact, or an http:// or https:// URL.');
+        urlField.focus();
+        return;
+      }
+      var selectionStart = typeof answerField.selectionStart === 'number' ? answerField.selectionStart : 0;
+      var selectionEnd = typeof answerField.selectionEnd === 'number' ? answerField.selectionEnd : 0;
+      if (selectionStart === selectionEnd) {
+        showFaqLinkNotice('Select the words in the answer that should become a link first.');
+        answerField.focus();
+        return;
+      }
+      var selectedText = answerField.value.slice(selectionStart, selectionEnd);
+      if (/<\/?[a-z][^>]*>/i.test(selectedText)) {
+        showFaqLinkNotice('Select plain answer text only. Do not select existing HTML tags or links.');
+        answerField.focus();
+        return;
+      }
+      var external = /^https?:\/\//i.test(linkUrl);
+      var anchor = '<a href="' + faqAnswerLinkAttribute(linkUrl) + '"' + (external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + faqAnswerLinkText(selectedText) + '</a>';
+      answerField.value = answerField.value.slice(0, selectionStart) + anchor + answerField.value.slice(selectionEnd);
+      urlField.value = '';
+      answerField.dispatchEvent(new Event('input', { bubbles: true }));
+      answerField.focus();
+      return;
+    }
+
     var faqAnswerAddButton = event.target.closest('[data-faq-answer-add]');
     if (faqAnswerAddButton) {
       var answerEntryDrawer = document.getElementById('faq-answer-entry-editor');
@@ -121,7 +196,26 @@
 
     var openButton = event.target.closest('[data-admin-drawer-open]');
     if (openButton) {
-      openDrawer(openButton.getAttribute('data-admin-drawer-open'));
+      var drawerId = openButton.getAttribute('data-admin-drawer-open');
+      var freshUrl = openButton.getAttribute('data-admin-drawer-fresh-url');
+      if (freshUrl && window.fetch && window.DOMParser) {
+        var cleanUrl;
+        try { cleanUrl = new URL(freshUrl, window.location.href); } catch (error) { cleanUrl = null; }
+        if (cleanUrl) {
+          openButton.disabled = true;
+          openButton.setAttribute('aria-busy', 'true');
+          requestEditor(cleanUrl).then(function (html) {
+            if (!installEditor(html, drawerId)) openDrawer(drawerId);
+          }).catch(function () {
+            openDrawer(drawerId);
+          }).finally(function () {
+            openButton.disabled = false;
+            openButton.removeAttribute('aria-busy');
+          });
+          return;
+        }
+      }
+      openDrawer(drawerId);
       return;
     }
 
@@ -135,6 +229,10 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
+      if (confirmation && !confirmation.hidden) {
+        closeConfirmation(false);
+        return;
+      }
       var openDrawers = document.querySelectorAll('[data-admin-drawer].is-open');
       var open = openDrawers.length ? openDrawers[openDrawers.length - 1] : null;
       if (open) closeDrawer(open);
@@ -142,11 +240,432 @@
     }
   });
 
+  // Shared confirmation dialog for every state-changing admin form. This
+  // excludes GET filters and lets the browser finish native validation first.
+  var confirmation = document.getElementById('admin-action-confirm');
+  var confirmationTitle = confirmation ? confirmation.querySelector('[data-admin-confirm-title]') : null;
+  var confirmationMessage = confirmation ? confirmation.querySelector('[data-admin-confirm-message]') : null;
+  var confirmationKicker = confirmation ? confirmation.querySelector('[data-admin-confirm-kicker]') : null;
+  var confirmationApprove = confirmation ? confirmation.querySelector('[data-admin-confirm-approve]') : null;
+  var confirmationCancel = confirmation ? confirmation.querySelectorAll('[data-admin-confirm-cancel]') : [];
+  var confirmationActionCancel = confirmation ? confirmation.querySelector('.ma-confirm__actions [data-admin-confirm-cancel]') : null;
+  var confirmationResolve = null;
+  var confirmationFocus = null;
+
+  function cleanActionLabel(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function confirmationOptions(options) {
+    options = options || {};
+    var danger = !!options.danger;
+    return {
+      kicker: options.kicker || (danger ? 'Please confirm' : 'Confirm action'),
+      title: options.title || (danger ? 'Continue with this action?' : 'Save changes?'),
+      message: cleanActionLabel(options.message || 'Your changes will be saved.'),
+      confirmLabel: cleanActionLabel(options.confirmLabel || options.label || 'Save changes'),
+      danger: danger,
+      notice: !!options.notice
+    };
+  }
+
+  function closeConfirmation(approved) {
+    if (!confirmation || confirmation.hidden) return;
+    confirmation.hidden = true;
+    confirmation.setAttribute('aria-hidden', 'true');
+    body.classList.remove('ma-confirm-open');
+    var resolve = confirmationResolve;
+    confirmationResolve = null;
+    if (confirmationFocus && typeof confirmationFocus.focus === 'function') confirmationFocus.focus({ preventScroll: true });
+    confirmationFocus = null;
+    if (resolve) resolve(!!approved);
+  }
+
+  function confirmAdminAction(options) {
+    if (!confirmation) return Promise.resolve(window.confirm((options && options.message) || 'Are you sure?'));
+    if (confirmationResolve) closeConfirmation(false);
+    var settings = confirmationOptions(options);
+    confirmationFocus = document.activeElement;
+    if (confirmationKicker) confirmationKicker.textContent = settings.kicker;
+    if (confirmationTitle) confirmationTitle.textContent = settings.title;
+    if (confirmationMessage) confirmationMessage.textContent = settings.message;
+    if (confirmationApprove) {
+      confirmationApprove.textContent = settings.confirmLabel;
+      confirmationApprove.classList.toggle('ma-btn-danger', settings.danger);
+      confirmationApprove.classList.toggle('ma-btn-primary', !settings.danger);
+    }
+    if (confirmationActionCancel) confirmationActionCancel.hidden = settings.notice;
+    confirmation.hidden = false;
+    confirmation.setAttribute('aria-hidden', 'false');
+    body.classList.add('ma-confirm-open');
+    window.requestAnimationFrame(function () {
+      if (confirmationApprove) confirmationApprove.focus({ preventScroll: true });
+    });
+    return new Promise(function (resolve) { confirmationResolve = resolve; });
+  }
+
+  window.CablelinkAdminConfirm = confirmAdminAction;
+
+  if (confirmationApprove) confirmationApprove.addEventListener('click', function () { closeConfirmation(true); });
+  Array.prototype.forEach.call(confirmationCancel, function (button) {
+    button.addEventListener('click', function () { closeConfirmation(false); });
+  });
+
+  var errorNotice = document.querySelector('[data-admin-error-notice]');
+  if (errorNotice) {
+    window.setTimeout(function () {
+      confirmAdminAction({
+        kicker: 'Unable to save',
+        title: 'Please review the error',
+        message: errorNotice.textContent,
+        confirmLabel: 'Okay',
+        notice: true
+      });
+    }, 0);
+  }
+
+  function formConfirmationOptions(form, submitter) {
+    var actionLabel = cleanActionLabel(submitter && submitter.textContent) || 'Save changes';
+    var explicitMessage = cleanActionLabel(form.getAttribute('data-confirm'));
+    var explicitTitle = cleanActionLabel(form.getAttribute('data-confirm-title'));
+    var explicitKicker = cleanActionLabel(form.getAttribute('data-confirm-kicker'));
+    var action = String(form.getAttribute('action') || '').toLowerCase();
+    var actionText = (actionLabel + ' ' + action + ' ' + explicitMessage).toLowerCase();
+    var dangerous = /delete|remove|archive/.test(actionText);
+    var visibilityChange = /hide|show|publish|restore|toggle/.test(actionText);
+    return {
+      kicker: explicitKicker || undefined,
+      title: explicitTitle || (dangerous ? 'Confirm deletion?' : (visibilityChange ? 'Confirm status change?' : 'Save changes?')),
+      message: explicitMessage || (dangerous ? 'This action cannot be undone.' : (visibilityChange ? 'This will update the public visibility of this item.' : 'Your changes will be saved.')),
+      confirmLabel: actionLabel,
+      danger: dangerous
+    };
+  }
+
+  function officeScheduleValidationError(form) {
+    if (!form || !form.querySelector('[data-office-coordinate-editor]')) return null;
+    var dayOrder = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
+    var timeOrder = {
+      '1:00 AM': 1, '2:00 AM': 2, '3:00 AM': 3, '4:00 AM': 4, '5:00 AM': 5,
+      '6:00 AM': 6, '7:00 AM': 7, '8:00 AM': 8, '9:00 AM': 9, '10:00 AM': 10,
+      '11:00 AM': 11, '12:00 PM': 12, '1:00 PM': 13, '2:00 PM': 14, '3:00 PM': 15,
+      '4:00 PM': 16, '5:00 PM': 17, '6:00 PM': 18, '7:00 PM': 19, '8:00 PM': 20,
+      '9:00 PM': 21
+    };
+    var dayFrom = form.querySelector('[name="work_day_from"]');
+    var dayTo = form.querySelector('[name="work_day_to"]');
+    var timeFrom = form.querySelector('[name="work_hour_from"]');
+    var timeTo = form.querySelector('[name="work_hour_to"]');
+    if (dayFrom && dayTo && dayFrom.value && dayTo.value && dayOrder[dayFrom.value] > dayOrder[dayTo.value]) {
+      return { message: 'The To day must be the same day or after the From day.', field: dayTo };
+    }
+    if (timeFrom && timeTo && timeFrom.value && timeTo.value && timeOrder[timeFrom.value] >= timeOrder[timeTo.value]) {
+      return { message: 'The To time must be later than the From time.', field: timeTo };
+    }
+    return null;
+  }
+
+  function duplicateChannelNumber(form) {
+    if (!form || !form.matches('[data-channel-number-form]')) return null;
+    var plan = form.querySelector('[name="category_plan_type"]');
+    var number = form.querySelector('[name="channel_no"]');
+    var id = form.querySelector('[name="id"]');
+    if (!plan || !number || plan.value === '' || number.value === '') return null;
+    var reservations;
+    try { reservations = JSON.parse(form.getAttribute('data-channel-number-reservations') || '[]'); } catch (error) { return null; }
+    if (!Array.isArray(reservations)) return null;
+    var channelNumber = Number(number.value);
+    var channelId = id ? Number(id.value || 0) : 0;
+    var match = reservations.some(function (reservation) {
+      return Number(reservation.Product_type) === Number(plan.value) &&
+        Number(reservation.channel_no) === channelNumber &&
+        Number(reservation.ID) !== channelId;
+    });
+    if (!match) return null;
+    var selectedPlan = plan.options[plan.selectedIndex];
+    return {
+      number: String(Math.max(0, channelNumber)).padStart(3, '0'),
+      plan: selectedPlan ? selectedPlan.textContent.trim() : 'selected plan'
+    };
+  }
+
+  function duplicateChannelCategory(form) {
+    if (!form || !form.matches('[data-channel-category-form]')) return null;
+    var plan = form.querySelector('[name="Product_type"]');
+    var name = form.querySelector('[name="name"]');
+    var id = form.querySelector('[name="id"]');
+    if (!plan || !name || plan.value === '' || name.value.trim() === '') return null;
+    var reservations;
+    try { reservations = JSON.parse(form.getAttribute('data-channel-category-reservations') || '[]'); } catch (error) { return null; }
+    if (!Array.isArray(reservations)) return null;
+    var categoryName = name.value.trim().toLocaleUpperCase();
+    var categoryId = id ? Number(id.value || 0) : 0;
+    var match = reservations.some(function (reservation) {
+      return Number(reservation.Product_type) === Number(plan.value) &&
+        String(reservation.name || '').trim().toLocaleUpperCase() === categoryName &&
+        Number(reservation.ID) !== categoryId;
+    });
+    if (!match) return null;
+    var selectedPlan = plan.options[plan.selectedIndex];
+    return { name: categoryName, plan: selectedPlan ? selectedPlan.textContent.trim() : 'selected plan' };
+  }
+
   document.addEventListener('submit', function (event) {
-    var form = event.target.closest('form[data-confirm]');
+    var form = event.target && event.target.closest ? event.target.closest('form') : null;
+    if (!form || String(form.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+    var officeScheduleError = officeScheduleValidationError(form);
+    if (officeScheduleError) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirmAdminAction({
+        kicker: 'Office schedule',
+        title: 'Choose a valid time range',
+        message: officeScheduleError.message,
+        confirmLabel: 'Okay',
+        notice: true
+      }).then(function () {
+        if (officeScheduleError.field) officeScheduleError.field.focus({ preventScroll: true });
+      });
+      return;
+    }
+    var duplicateCategory = form.getAttribute('data-admin-confirmed') !== '1' ? duplicateChannelCategory(form) : null;
+    if (duplicateCategory) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirmAdminAction({
+        kicker: 'Category unavailable',
+        title: 'Category already exists',
+        message: duplicateCategory.name + ' already exists in the ' + duplicateCategory.plan + ' plan. Choose a different category name.',
+        confirmLabel: 'Okay',
+        notice: true
+      });
+      return;
+    }
+    var duplicate = form.getAttribute('data-admin-confirmed') !== '1' ? duplicateChannelNumber(form) : null;
+    if (duplicate) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirmAdminAction({
+        kicker: 'Channel number unavailable',
+        title: 'Channel already exists',
+        message: 'Channel ' + duplicate.number + ' is already assigned to the ' + duplicate.plan + ' plan. Choose a different number.',
+        confirmLabel: 'Okay',
+        notice: true
+      });
+      return;
+    }
+    if (event.defaultPrevented) {
+      form.removeAttribute('data-admin-confirmed');
+      return;
+    }
+    if (form.hasAttribute('data-admin-skip-confirm')) return;
+    if (form.getAttribute('data-admin-confirmed') === '1') {
+      form.removeAttribute('data-admin-confirmed');
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var submitter = event.submitter || (document.activeElement && document.activeElement.form === form ? document.activeElement : null);
+    confirmAdminAction(formConfirmationOptions(form, submitter)).then(function (approved) {
+      if (!approved) return;
+      form.setAttribute('data-admin-confirmed', '1');
+      if (typeof form.requestSubmit === 'function') form.requestSubmit(submitter || undefined);
+      else form.submit();
+    });
+  }, true);
+
+  // Editor forms share one small set of safeguards: a save control is only
+  // enabled after a real change, and leaving a dirty editor asks the user to
+  // confirm that those changes should be discarded.  Keeping this here (rather
+  // than duplicating it in every page view) also covers drawers loaded through
+  // the no-refresh editor navigation above.
+  function isManagedEditorForm(form) {
+    if (!form || String(form.getAttribute('method') || 'get').toLowerCase() !== 'post') return false;
+    if (form.matches('[data-admin-skip-form-state]')) return false;
+    var action = String(form.getAttribute('action') || '').toLowerCase();
+    if (!/\/save(?:[/?#]|$)/.test(action)) return false;
+    return !!form.closest('[data-admin-drawer]') || form.id === 'privacy-visual-form';
+  }
+
+  function editorFormSignature(form) {
+    var values = [];
+    try {
+      new FormData(form).forEach(function (value, key) {
+        if (typeof File !== 'undefined' && value instanceof File) {
+          // Browsers create a fresh empty File for every FormData snapshot.
+          // Its timestamp can differ even though the administrator has not
+          // selected an upload, which incorrectly marks file-based editors
+          // (for example promos) as dirty. Treat an empty file field as one
+          // stable value; selected files still use their full identity.
+          values.push(value.name || value.size ? [key, 'file', value.name, value.size, value.lastModified] : [key, 'file', '']);
+        } else {
+          values.push([key, 'value', String(value)]);
+        }
+      });
+    } catch (error) {}
+
+    // Payment and privacy editors use rich, contenteditable regions. Their
+    // hidden fields normally mirror the content, but recording the HTML here
+    // makes the dirty state dependable even before a toolbar action syncs it.
+    form.querySelectorAll('[contenteditable="true"]').forEach(function (field, index) {
+      values.push(['rich-' + index, field.innerHTML]);
+    });
+    return JSON.stringify(values);
+  }
+
+  function setEditorSaveState(form) {
+    if (!form || !form.__maEditorInitialSignature) return;
+    var changed = editorFormSignature(form) !== form.__maEditorInitialSignature;
+    form.__maEditorDirty = changed;
+    form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+      button.disabled = !changed;
+      button.setAttribute('aria-disabled', changed ? 'false' : 'true');
+    });
+  }
+
+  function addEditorCancelAction(form) {
+    if (!form || form.querySelector('[data-admin-editor-cancel]')) return;
+    var saveButton = form.querySelector('button[type="submit"]');
+    if (!saveButton) return;
+    var existingCancel = form.querySelector('[data-admin-drawer-close]');
+    if (existingCancel) {
+      existingCancel.setAttribute('data-admin-editor-cancel', '');
+      return;
+    }
+
+    var actions = saveButton.closest('.ma-modal-footer, .pfe-settings-actions, .ma-office-editor-actions, .ma-editor-actions');
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.className = 'ma-editor-actions';
+      saveButton.parentNode.insertBefore(actions, saveButton);
+      actions.appendChild(saveButton);
+    }
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'ma-btn ma-btn-secondary';
+    cancel.textContent = 'Cancel';
+    cancel.setAttribute('data-admin-editor-cancel', '');
+    if (form.closest('[data-admin-drawer]') && !form.matches('.ma-subform')) cancel.setAttribute('data-admin-drawer-close', '');
+    actions.insertBefore(cancel, saveButton);
+  }
+
+  function setupEditorFormState(root) {
+    (root || document).querySelectorAll('form').forEach(function (form) {
+      if (!isManagedEditorForm(form) || form.dataset.adminFormStateReady === 'true') return;
+      form.dataset.adminFormStateReady = 'true';
+      addEditorCancelAction(form);
+      form.__maEditorInitialSignature = editorFormSignature(form);
+      form.__maEditorDirty = false;
+      setEditorSaveState(form);
+      form.addEventListener('input', function () { setEditorSaveState(form); });
+      form.addEventListener('change', function () { setEditorSaveState(form); });
+    });
+  }
+
+  function editorFormIn(drawer) {
+    if (!drawer) return null;
+    return drawer.querySelector('form[data-admin-form-state-ready="true"]');
+  }
+
+  function dirtyEditorIn(drawer) {
+    var form = editorFormIn(drawer);
+    return form && form.__maEditorDirty ? form : null;
+  }
+
+  // Capture this before the existing delegated close handler runs. This covers
+  // Cancel, the X button, and the modal backdrop consistently.
+  document.addEventListener('click', function (event) {
+    var closeControl = event.target.closest('[data-admin-drawer-close]');
+    if (!closeControl) return;
+    var drawer = closeControl.closest('[data-admin-drawer]');
+    var dirtyForm = dirtyEditorIn(drawer);
+    if (!dirtyForm) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    confirmAdminAction({
+      kicker: 'Discard changes',
+      title: 'Discard unsaved changes?',
+      message: 'Discard this editor and return to the saved version?',
+      confirmLabel: 'Discard changes',
+      danger: true
+    }).then(function (approved) {
+      if (!approved || !drawer) return;
+      closeDrawer(drawer);
+    });
+  }, true);
+
+  document.addEventListener('click', function (event) {
+    var cancel = event.target.closest('[data-admin-editor-cancel]');
+    if (!cancel) return;
+    var form = cancel.closest('form');
     if (!form) return;
-    var message = form.getAttribute('data-confirm') || 'Are you sure?';
-    if (!window.confirm(message)) event.preventDefault();
+    if (form.matches('.ma-subform')) {
+      event.preventDefault();
+      var resetSubform = function () {
+        form.reset();
+        window.setTimeout(function () {
+          form.__maEditorInitialSignature = editorFormSignature(form);
+          setEditorSaveState(form);
+        }, 0);
+      };
+      if (!form.__maEditorDirty) {
+        resetSubform();
+        return;
+      }
+      confirmAdminAction({
+        kicker: 'Discard changes',
+        title: 'Discard unsaved changes?',
+        message: 'Your changes to this form have not been saved and will be lost.',
+        confirmLabel: 'Discard changes',
+        danger: true
+      }).then(function (approved) {
+        if (approved) resetSubform();
+      });
+      return;
+    }
+    if (cancel.closest('[data-admin-drawer]')) return;
+    event.preventDefault();
+    if (!form.__maEditorDirty) {
+      window.location.reload();
+      return;
+    }
+    confirmAdminAction({
+      kicker: 'Discard changes',
+      title: 'Discard unsaved changes?',
+      message: 'Your changes have not been saved and will be lost.',
+      confirmLabel: 'Discard changes',
+      danger: true
+    }).then(function (approved) {
+      if (approved) window.location.reload();
+    });
+  }, true);
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var openDrawers = document.querySelectorAll('[data-admin-drawer].is-open');
+    var drawer = openDrawers.length ? openDrawers[openDrawers.length - 1] : null;
+    var dirtyForm = dirtyEditorIn(drawer);
+    if (!dirtyForm) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    confirmAdminAction({
+      kicker: 'Discard changes',
+      title: 'Discard unsaved changes?',
+      message: 'Your changes have not been saved and will be lost.',
+      confirmLabel: 'Discard changes',
+      danger: true
+    }).then(function (approved) {
+      if (approved) closeDrawer(drawer);
+    });
+  }, true);
+
+  // Rich-text toolbar buttons can change a contenteditable region without an
+  // input event. Re-check after any in-editor button action.
+  document.addEventListener('click', function (event) {
+    var form = event.target.closest('form[data-admin-form-state-ready="true"]');
+    if (!form) return;
+    window.setTimeout(function () { setEditorSaveState(form); }, 0);
   });
 
   document.addEventListener('change', function (event) {
@@ -213,6 +732,7 @@
       currentPanel.classList.remove('is-filtering');
       currentPanel.removeAttribute('aria-busy');
       window.history.replaceState({}, '', requestedUrl.toString());
+      setupSortableTables(currentPanel);
 
       if (activeName) {
         var replacement = Array.prototype.slice.call(currentPanel.querySelectorAll('[name]')).find(function (field) {
@@ -245,6 +765,21 @@
     runLiveFilter(form);
   });
 
+  document.addEventListener('click', function (event) {
+    var sortButton = event.target.closest('[data-live-filter-sort]');
+    if (!sortButton) return;
+    var form = document.getElementById(sortButton.getAttribute('data-live-filter-form'));
+    if (!isLiveFilterForm(form)) return;
+    var sortField = form.querySelector('[name="category_sort"]');
+    var directionField = form.querySelector('[name="category_direction"]');
+    var sortKey = sortButton.getAttribute('data-sort-key');
+    if (!sortField || !directionField || !sortKey) return;
+    event.preventDefault();
+    directionField.value = sortField.value === sortKey && directionField.value === 'asc' ? 'desc' : 'asc';
+    sortField.value = sortKey;
+    runLiveFilter(form);
+  });
+
   document.addEventListener('change', function (event) {
     var control = event.target;
     var form = control.form;
@@ -268,6 +803,59 @@
     runLiveFilter(form, new URL(clearLink.href, window.location.href));
   });
 
+  function tableSortValue(cell) {
+    var value = (cell.getAttribute('data-sort-value') || cell.textContent || '').trim().replace(/\s+/g, ' ');
+    var dateMatch = value.match(/^\d{4}-\d{2}-\d{2}/);
+    if (dateMatch) return { type: 'number', value: Date.parse(dateMatch[0]) || 0 };
+    var numericValue = value.replace(/[₱,$]/g, '').replace(/,/g, '').trim();
+    if (/^-?\d+(?:\.\d+)?(?:\s*(?:mbps|records?|channels?|answers?|categories?))?$/i.test(numericValue)) {
+      return { type: 'number', value: parseFloat(numericValue) };
+    }
+    return { type: 'text', value: value.toLocaleLowerCase() };
+  }
+
+  function setupSortableTables(root) {
+    (root || document).querySelectorAll('table.ma-table').forEach(function (table) {
+      if (table.dataset.clientSortBound === 'true') return;
+      var headerRow = table.tHead && table.tHead.rows.length ? table.tHead.rows[0] : null;
+      var body = table.tBodies.length ? table.tBodies[0] : null;
+      if (!headerRow || !body) return;
+
+      Array.prototype.forEach.call(headerRow.cells, function (header, columnIndex) {
+        var label = (header.textContent || '').trim();
+        if (!label || /^(actions?|details?)$/i.test(label) || header.querySelector('button, a, input, select')) return;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ma-table-sort';
+        button.setAttribute('aria-label', 'Sort by ' + label);
+        button.innerHTML = '<span class="ma-table-sort__label"></span><span class="ma-table-sort__indicator" aria-hidden="true">↕</span>';
+        button.querySelector('.ma-table-sort__label').textContent = label;
+        header.textContent = '';
+        header.appendChild(button);
+        header.setAttribute('aria-sort', 'none');
+
+        button.addEventListener('click', function () {
+          var direction = header.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+          Array.prototype.forEach.call(headerRow.cells, function (otherHeader) {
+            if (otherHeader !== header && otherHeader.hasAttribute('aria-sort')) otherHeader.setAttribute('aria-sort', 'none');
+          });
+          header.setAttribute('aria-sort', direction);
+          button.querySelector('.ma-table-sort__indicator').textContent = direction === 'ascending' ? '↑' : '↓';
+
+          Array.prototype.slice.call(body.rows).sort(function (left, right) {
+            var leftValue = tableSortValue(left.cells[columnIndex] || document.createElement('td'));
+            var rightValue = tableSortValue(right.cells[columnIndex] || document.createElement('td'));
+            var result;
+            if (leftValue.type === 'number' && rightValue.type === 'number') result = leftValue.value - rightValue.value;
+            else result = String(leftValue.value).localeCompare(String(rightValue.value), undefined, { numeric: true, sensitivity: 'base' });
+            return direction === 'ascending' ? result : -result;
+          }).forEach(function (row) { body.appendChild(row); });
+        });
+      });
+      table.dataset.clientSortBound = 'true';
+    });
+  }
+
   // Load record editors into their existing modal containers instead of
   // navigating the entire admin page to a query-string URL.
   var editorCache = new Map();
@@ -281,7 +869,7 @@
 
     var opensEditor = false;
     url.searchParams.forEach(function (value, key) {
-      if (key === 'edit' || key.indexOf('edit_') === 0 || key === 'answer' || key === 'subareas') {
+      if (key === 'add' || key.indexOf('add_') === 0 || key === 'edit' || key.indexOf('edit_') === 0 || key === 'answer' || key === 'subareas' || key === 'manage_channels') {
         opensEditor = value !== '';
       }
     });
@@ -308,11 +896,13 @@
     return request;
   }
 
-  function installEditor(html) {
+  function installEditor(html, requestedDrawerId) {
     var nextDocument = new DOMParser().parseFromString(html, 'text/html');
     var defaultDrawerIds = Array.prototype.slice.call(nextDocument.querySelectorAll('[data-admin-drawer-open-default]')).map(function (drawer) { return drawer.id; });
     var nextDrawers = Array.prototype.slice.call(nextDocument.querySelectorAll('[data-admin-drawer]'));
-    if (!defaultDrawerIds.length || !nextDrawers.length) return false;
+    var requestedDrawer = requestedDrawerId ? String(requestedDrawerId) : '';
+    var hasRequestedDrawer = !requestedDrawer || nextDrawers.some(function (drawer) { return drawer.id === requestedDrawer; });
+    if ((!defaultDrawerIds.length && !requestedDrawer) || !nextDrawers.length || !hasRequestedDrawer) return false;
 
     document.querySelectorAll('[data-admin-drawer].is-open').forEach(closeDrawer);
     nextDrawers.forEach(function (nextDrawer) {
@@ -323,10 +913,21 @@
       if (typeof window.CablelinkAdminSetupTabs === 'function') {
         importedDrawer.querySelectorAll('[data-admin-tabs], [data-career-tabs]').forEach(window.CablelinkAdminSetupTabs);
       }
+      if (typeof window.CablelinkAdminSetupPaymentFacilityEditor === 'function') {
+        window.CablelinkAdminSetupPaymentFacilityEditor(importedDrawer);
+      }
+      if (typeof window.CablelinkAdminSetupChannelPlanCategorySelector === 'function') {
+        window.CablelinkAdminSetupChannelPlanCategorySelector(importedDrawer);
+      }
+      if (typeof window.CablelinkAdminSetupOfficeMapPreview === 'function') {
+        window.CablelinkAdminSetupOfficeMapPreview(importedDrawer);
+      }
+      setupEditorFormState(importedDrawer);
+      setupSortableTables(importedDrawer);
     });
 
     var opened = false;
-    defaultDrawerIds.forEach(function (drawerId) {
+    (requestedDrawer ? [requestedDrawer] : defaultDrawerIds).forEach(function (drawerId) {
       var drawerToOpen = document.getElementById(drawerId);
       if (drawerToOpen) {
         openDrawer(drawerToOpen);
@@ -395,6 +996,12 @@
       revealTargets.forEach(function (element) { element.classList.add('is-visible'); });
     }
   }
+
+  // Keep this in the same scope as setupSortableTables. The tabs initializer
+  // below runs in its own closure, so calling it there prevents every admin
+  // table from being enhanced at page load.
+  setupEditorFormState(document);
+  setupSortableTables(document);
 })();
 
 /* Repeatable plain-text fields used by the Careers vacancy modal. */
@@ -504,6 +1111,40 @@
     activate(tabName(tabs.find(function (tab) { return tab.classList.contains('is-active'); }) || tabs[0]), false);
   }
 
+  function setupChannelPlanCategorySelector(root) {
+    (root || document).querySelectorAll('[data-channel-plan-type]').forEach(function (planSelect) {
+      if (planSelect.dataset.channelPlanCategoryBound === 'true') return;
+      var form = planSelect.closest('form');
+      var categorySelect = form ? form.querySelector('[data-channel-category]') : null;
+      if (!categorySelect) return;
+
+      function syncCategories(clearInvalidSelection) {
+        var selectedPlan = planSelect.value;
+        Array.prototype.forEach.call(categorySelect.options, function (option) {
+          if (!option.value) {
+            option.hidden = false;
+            option.disabled = false;
+            return;
+          }
+          var isVisible = selectedPlan !== '' && option.getAttribute('data-channel-plan-type') === selectedPlan;
+          option.hidden = !isVisible;
+          option.disabled = !isVisible;
+        });
+        categorySelect.disabled = selectedPlan === '';
+        var selectedOption = categorySelect.options[categorySelect.selectedIndex];
+        if (clearInvalidSelection && selectedOption && selectedOption.value && selectedOption.getAttribute('data-channel-plan-type') !== selectedPlan) {
+          categorySelect.value = '';
+        }
+      }
+
+      planSelect.dataset.channelPlanCategoryBound = 'true';
+      planSelect.addEventListener('change', function () { syncCategories(true); });
+      syncCategories(false);
+    });
+  }
+
   window.CablelinkAdminSetupTabs = setupTabs;
+  window.CablelinkAdminSetupChannelPlanCategorySelector = setupChannelPlanCategorySelector;
   document.querySelectorAll('[data-admin-tabs], [data-career-tabs]').forEach(setupTabs);
+  setupChannelPlanCategorySelector(document);
 })();

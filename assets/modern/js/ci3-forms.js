@@ -62,17 +62,18 @@
         setStatus(status, 'Please correct the highlighted fields.', 'error');
         return;
       }
+      var confirmation = (data && data.message) || successMessage || 'Submitted successfully.';
       if (data && data.reload_page) {
-        setStatus(status, successMessage || 'Submitted successfully.', 'success');
+        setStatus(status, confirmation, 'success');
         window.setTimeout(function () { window.location.href = data.reload_page; }, 250);
         return;
       }
       if (data && data.refresh_form) {
         form.reset();
-        setStatus(status, successMessage || 'Submitted successfully.', 'success');
+        setStatus(status, confirmation, 'success');
         return;
       }
-      setStatus(status, successMessage || 'Submitted successfully.', 'success');
+      setStatus(status, confirmation, 'success');
     }).catch(function (error) {
       setStatus(status, error.message || 'We could not submit the form. Please try again.', 'error');
     }).finally(function () {

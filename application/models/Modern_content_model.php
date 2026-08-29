@@ -43,7 +43,14 @@ class Modern_content_model extends CI_Model
     public function get_offices()
     {
         $rows = $this->db->order_by('ID', 'ASC')->get('offices')->result();
+        $has_coordinates = $this->db->field_exists('latitude', 'offices')
+            && $this->db->field_exists('longitude', 'offices');
         foreach ($rows as $row) {
+            if ($has_coordinates && $row->latitude !== null && $row->longitude !== null) {
+                $row->latitude = (float) $row->latitude;
+                $row->longitude = (float) $row->longitude;
+                continue;
+            }
             $coords = $this->extract_map_coordinates(
                 (string) $row->google_map . ' ' .
                 (string) $row->view_map . ' ' .
@@ -186,7 +193,7 @@ class Modern_content_model extends CI_Model
             // without a detail row retain their subtitle as a safe fallback.
             $row->full_detail = trim(implode("\n\n", $detail_parts));
             if ($row->full_detail === '') $row->full_detail = $summary;
-            $row->public_summary = character_limiter($summary !== '' ? $summary : $row->full_detail, 230);
+            $row->public_summary = character_limiter($summary !== '' ? $summary : $row->full_detail, 230, '…');
 
             $stored_type = isset($row->advisory_type) ? strtolower(trim((string) $row->advisory_type)) : '';
             if (in_array($stored_type, array('channel', 'service'), true)) {
@@ -364,12 +371,35 @@ class Modern_content_model extends CI_Model
     public function get_payment_partners()
     {
         if (!$this->db->table_exists('payment_partners')) return array();
-        return $this->db
+        $partners = $this->db
             ->where('display', 1)
             ->order_by('display_order', 'ASC')
             ->order_by('name', 'ASC')
             ->get('payment_partners')
             ->result();
+        if (!$partners) return array();
+
+        foreach ($partners as $partner) $partner->instruction_sections = array();
+        if (!$this->db->table_exists('payment_partner_instructions')) return $partners;
+
+        $partner_map = array();
+        foreach ($partners as $partner) $partner_map[(int)$partner->ID] = $partner;
+        $instruction_rows = $this->db
+            ->where_in('payment_partner_id', array_keys($partner_map))
+            ->order_by('display_order', 'ASC')
+            ->get('payment_partner_instructions')
+            ->result();
+        foreach ($instruction_rows as $instruction) {
+            $partner_id = (int)$instruction->payment_partner_id;
+            if (!isset($partner_map[$partner_id])) continue;
+            $type = (string)$instruction->instruction_type;
+            $partner_map[$partner_id]->instruction_sections[$type] = array(
+                'type' => $type,
+                'enabled' => (int)$instruction->enabled,
+                'content' => payment_instruction_sanitize_html($instruction->content),
+            );
+        }
+        return $partners;
     }
 
     public function get_service_areas()

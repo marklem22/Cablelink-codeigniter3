@@ -51,6 +51,110 @@ class Modern_admin_model extends CI_Model
         );
     }
 
+    /**
+     * Check an admin-managed natural key without relying on a database error.
+     *
+     * The field names are supplied only by the dedicated methods below (never
+     * from a request), while values remain query-bound by CodeIgniter.
+     */
+    private function matching_admin_record_exists($table, array $values, $exclude_id = 0)
+    {
+        $conditions = array();
+        $params = array();
+        foreach ($values as $field => $value) {
+            $conditions[] = 'LOWER(TRIM(`' . $field . '`)) = ?';
+            $params[] = strtolower(trim((string) $value));
+        }
+        if ((int) $exclude_id > 0) {
+            $conditions[] = '`ID` != ?';
+            $params[] = (int) $exclude_id;
+        }
+        $sql = 'SELECT `ID` FROM `' . $table . '` WHERE ' . implode(' AND ', $conditions) . ' LIMIT 1';
+        return $this->db->query($sql, $params)->num_rows() > 0;
+    }
+
+    public function carousel_name_exists($name, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('carousel', array('name' => $name), $exclude_id);
+    }
+
+    public function promo_name_exists($name, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('promo', array('name' => $name), $exclude_id);
+    }
+
+    public function tvc_path_exists($path, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('tvc', array('Path' => $path), $exclude_id);
+    }
+
+    public function office_code_exists($code, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('offices', array('code' => $code), $exclude_id);
+    }
+
+    public function career_exists($job_title, $location, $department, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('careers', array(
+            'job_title' => $job_title,
+            'location' => $location,
+            'department' => $department,
+        ), $exclude_id);
+    }
+
+    public function troubleshooting_category_exists($category, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('troubleshoot', array('Category' => $category), $exclude_id);
+    }
+
+    public function faq_topic_exists($category, $user_type, $topic, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('faq', array(
+            'category' => $category,
+            'user_type' => $user_type,
+            'FAQ' => $topic,
+        ), $exclude_id);
+    }
+
+    public function faq_answer_question_exists($topic_id, $question, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('faq_answers', array(
+            'category' => $topic_id,
+            'question' => $question,
+        ), $exclude_id);
+    }
+
+    public function package_exists($service_type, $package_name, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('packages', array(
+            'service_type' => $service_type,
+            'package_name' => $package_name,
+        ), $exclude_id);
+    }
+
+    public function cabletv_plan_exists($product_type, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('cabletv', array('Product_type' => $product_type), $exclude_id);
+    }
+
+    public function payment_partner_slug_exists($slug, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('payment_partners', array('slug' => $slug), $exclude_id);
+    }
+
+    public function service_area_name_exists($name, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('areas', array('name' => $name), $exclude_id);
+    }
+
+    public function service_subarea_name_exists($area_id, $name, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('newratesareas', array(
+            'area_id' => $area_id,
+            'name' => $name,
+        ), $exclude_id);
+    }
+
     public function carousel_all()
     {
         return $this->db->order_by('display_order', 'ASC')->order_by('ID', 'DESC')->get('carousel')->result();
@@ -130,13 +234,48 @@ class Modern_admin_model extends CI_Model
 
     public function office_find($id)
     {
-        return $this->db->where('ID', (int) $id)->get('offices')->row();
+        $office = $this->db->where('ID', (int) $id)->get('offices')->row();
+        if (!$office) return null;
+
+        $has_coordinates = $this->db->field_exists('latitude', 'offices')
+            && $this->db->field_exists('longitude', 'offices');
+        if ($has_coordinates && $office->latitude !== null && $office->longitude !== null) {
+            $office->latitude = (float) $office->latitude;
+            $office->longitude = (float) $office->longitude;
+            return $office;
+        }
+
+        $coordinates = $this->extract_office_map_coordinates(
+            (string) $office->google_map . ' ' .
+            (string) $office->view_map . ' ' .
+            (string) $office->view_directions . ' ' .
+            (string) $office->view_street
+        );
+        $office->latitude = $coordinates ? $coordinates[0] : null;
+        $office->longitude = $coordinates ? $coordinates[1] : null;
+        return $office;
     }
 
     public function office_save($id, array $data)
     {
         if ($id) return $this->db->where('ID', (int) $id)->update('offices', $data);
         return $this->db->insert('offices', $data);
+    }
+
+    private function extract_office_map_coordinates($text)
+    {
+        $text = html_entity_decode((string) $text, ENT_QUOTES, 'UTF-8');
+        $patterns = array(
+            '/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/',
+            '/[?&](?:q|query)=(-?\d{1,2}\.\d+)%?2?C(?:%20)?(-?\d{1,3}\.\d+)/i',
+            '/!2d(-?\d{1,3}\.\d+)!3d(-?\d{1,2}\.\d+)/',
+        );
+        foreach ($patterns as $index => $pattern) {
+            if (!preg_match($pattern, $text, $matches)) continue;
+            if ($index === 2) return array((float) $matches[2], (float) $matches[1]);
+            return array((float) $matches[1], (float) $matches[2]);
+        }
+        return null;
     }
 
     public function careers_all()
@@ -363,10 +502,29 @@ class Modern_admin_model extends CI_Model
         return $this->db->where('ID', (int) $id)->get('channelcategory')->row();
     }
 
+    public function channel_category_exists_for_product_type($name, $product_type, $exclude_id = 0)
+    {
+        $sql = 'SELECT ID FROM channelcategory WHERE Product_type = ? AND UPPER(TRIM(name)) = ?';
+        $params = array((int) $product_type, strtoupper(trim((string) $name)));
+        if ((int) $exclude_id > 0) {
+            $sql .= ' AND ID != ?';
+            $params[] = (int) $exclude_id;
+        }
+        return $this->db->query($sql, $params)->num_rows() > 0;
+    }
+
     public function channel_category_save($id, array $data)
     {
-        if ($id) return $this->db->where('ID', (int) $id)->update('channelcategory', $data);
-        return $this->db->insert('channelcategory', $data);
+        if ($id) {
+            return $this->db->where('ID', (int) $id)->update('channelcategory', $data) ? (int) $id : 0;
+        }
+        return $this->db->insert('channelcategory', $data) ? (int) $this->db->insert_id() : 0;
+    }
+
+    public function channel_category_next_column($product_type)
+    {
+        $row = $this->db->select_max('Column_no')->where('Product_type', (int) $product_type)->get('channelcategory')->row();
+        return max(1, (int) (isset($row->Column_no) ? $row->Column_no : 0) + 1);
     }
 
     public function channel_category_delete($id)
@@ -406,6 +564,29 @@ class Modern_admin_model extends CI_Model
         if ($channel_type !== '') $this->db->where('channels.channel_type', $channel_type);
         return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->limit((int) $limit, max(0, (int) $offset))->get()->result();
     }
+
+    public function channel_number_exists_for_product_type($channel_no, $product_type, $exclude_id = 0)
+    {
+        $this->db->from('channels ch');
+        $this->db->join('channelcategory c', 'c.ID = ch.category', 'inner');
+        $this->db->where('ch.channel_no', (int) $channel_no);
+        $this->db->where('c.Product_type', (int) $product_type);
+        if ((int) $exclude_id > 0) $this->db->where('ch.ID !=', (int) $exclude_id);
+        return $this->db->count_all_results() > 0;
+    }
+
+    public function channel_number_reservations()
+    {
+        return $this->db
+            ->select('ch.ID, ch.channel_no, c.Product_type')
+            ->from('channels ch')
+            ->join('channelcategory c', 'c.ID = ch.category', 'inner')
+            ->order_by('c.Product_type', 'ASC')
+            ->order_by('ch.channel_no', 'ASC')
+            ->get()
+            ->result();
+    }
+
     public function channel_find($id)
     {
         return $this->db->where('ID', (int) $id)->get('channels')->row();
@@ -462,9 +643,115 @@ class Modern_admin_model extends CI_Model
         return $this->db->insert('payment_partners', $data);
     }
 
+    public function payment_partner_instruction_sections($partner_id)
+    {
+        if (!$partner_id || !$this->db->table_exists('payment_partner_instructions')) return array();
+        $rows = $this->db
+            ->where('payment_partner_id', (int)$partner_id)
+            ->order_by('display_order', 'ASC')
+            ->get('payment_partner_instructions')
+            ->result();
+        if (!$rows) return array();
+
+        $sections = payment_instruction_empty_sections();
+        foreach ($rows as $row) {
+            $type = (string)$row->instruction_type;
+            if (!isset($sections[$type])) continue;
+            $sections[$type]['enabled'] = (int)$row->enabled;
+            $sections[$type]['content'] = payment_instruction_sanitize_html($row->content);
+        }
+        return $sections;
+    }
+
+    public function payment_partner_save_with_sections($id, array $data, array $sections)
+    {
+        $this->db->trans_begin();
+        if ($id) {
+            $this->db->where('ID', (int)$id)->update('payment_partners', $data);
+            $partner_id = (int)$id;
+        } else {
+            $this->db->insert('payment_partners', $data);
+            $partner_id = (int)$this->db->insert_id();
+        }
+
+        if ($partner_id && $this->db->table_exists('payment_partner_instructions')) {
+            $orders = array('otc' => 1, 'online' => 2, 'atm' => 3);
+            foreach ($orders as $type => $display_order) {
+                $section = isset($sections[$type]) ? $sections[$type] : array();
+                $row_data = array(
+                    'payment_partner_id' => $partner_id,
+                    'instruction_type' => $type,
+                    'content' => isset($section['content']) ? (string)$section['content'] : '',
+                    'enabled' => !empty($section['enabled']) ? 1 : 0,
+                    'display_order' => $display_order,
+                );
+                $exists = $this->db
+                    ->where('payment_partner_id', $partner_id)
+                    ->where('instruction_type', $type)
+                    ->count_all_results('payment_partner_instructions') > 0;
+                if ($exists) {
+                    $this->db
+                        ->where('payment_partner_id', $partner_id)
+                        ->where('instruction_type', $type)
+                        ->update('payment_partner_instructions', $row_data);
+                } else {
+                    $this->db->insert('payment_partner_instructions', $row_data);
+                }
+            }
+        }
+
+        if ($this->db->trans_status() === FALSE || !$partner_id) {
+            $this->db->trans_rollback();
+            return FALSE;
+        }
+        $this->db->trans_commit();
+        return $partner_id;
+    }
+
+    public function payment_partner_next_display_order()
+    {
+        if (!$this->db->table_exists('payment_partners') || !$this->db->field_exists('display_order', 'payment_partners')) return 0;
+        $row = $this->db->select_max('display_order', 'max_order')->get('payment_partners')->row();
+        return $row ? ((int) $row->max_order + 1) : 0;
+    }
+
+    public function payment_partner_reorder(array $ids)
+    {
+        if (!$this->db->table_exists('payment_partners') || !$this->db->field_exists('display_order', 'payment_partners')) return FALSE;
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) return FALSE;
+
+        $existing_ids = $this->db->select('ID')->get('payment_partners')->result();
+        if (count($existing_ids) !== count($ids)) return FALSE;
+        foreach ($existing_ids as $existing) {
+            if (!in_array((int) $existing->ID, $ids, true)) return FALSE;
+        }
+
+        $this->db->trans_begin();
+        foreach ($ids as $position => $id) {
+            $this->db->where('ID', $id)->update('payment_partners', array('display_order' => $position + 1));
+        }
+        if ($this->db->trans_status() === FALSE) {
+            $this->db->trans_rollback();
+            return FALSE;
+        }
+        $this->db->trans_commit();
+        return TRUE;
+    }
+
     public function payment_partner_delete($id)
     {
-        return $this->db->where('ID', (int) $id)->delete('payment_partners');
+        $this->db->trans_begin();
+        if ($this->db->table_exists('payment_partner_instructions')) {
+            $this->db->where('payment_partner_id', (int)$id)->delete('payment_partner_instructions');
+        }
+        $this->db->where('ID', (int)$id)->delete('payment_partners');
+        if ($this->db->trans_status() === FALSE) {
+            $this->db->trans_rollback();
+            return FALSE;
+        }
+        $this->db->trans_commit();
+        return TRUE;
     }
 
     public function service_areas_all()
@@ -612,7 +899,7 @@ class Modern_admin_model extends CI_Model
     public function faq_topics_count($search = '', $audience = '', $status = '')
     {
         $this->db->from('faq f');
-        $this->apply_search($search, array('f.category', 'f.FAQ'));
+        $this->apply_faq_topic_search($search);
         if ($audience !== '') $this->db->where('f.user_type', $audience);
         $this->apply_display_filter($status, 'f.display');
         return $this->db->count_all_results();
@@ -621,10 +908,29 @@ class Modern_admin_model extends CI_Model
     public function faq_topics_paginated($limit, $offset, $search = '', $audience = '', $status = '')
     {
         $this->db->select('f.*, (SELECT COUNT(*) FROM faq_answers a WHERE a.category = f.ID) AS answer_count', FALSE)->from('faq f');
-        $this->apply_search($search, array('f.category', 'f.FAQ'));
+        $this->apply_faq_topic_search($search);
         if ($audience !== '') $this->db->where('f.user_type', $audience);
         $this->apply_display_filter($status, 'f.display');
         return $this->db->order_by('f.user_type', 'ASC')->order_by('f.category', 'ASC')->order_by('f.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+    }
+
+    /** Search a topic plus the questions and answers stored beneath it. */
+    private function apply_faq_topic_search($search)
+    {
+        $search = trim((string) $search);
+        if ($search === '') return;
+
+        $pattern = '%' . $this->db->escape_like_str($search) . '%';
+        $escaped_pattern = $this->db->escape($pattern);
+        $answer_match = "EXISTS (SELECT 1 FROM faq_answers a WHERE a.category = f.ID"
+            . " AND (a.question LIKE " . $escaped_pattern . " ESCAPE '!'"
+            . " OR a.answer LIKE " . $escaped_pattern . " ESCAPE '!'))";
+
+        $this->db->group_start()
+            ->like('f.category', $search)
+            ->or_like('f.FAQ', $search)
+            ->or_where($answer_match, null, FALSE)
+            ->group_end();
     }
 
     public function advisories_count($search = '', $status = '')
@@ -651,12 +957,20 @@ class Modern_admin_model extends CI_Model
         return $this->db->count_all_results();
     }
 
-    public function channel_categories_paginated($limit, $offset, $search = '', $product_type = null)
+    public function channel_categories_paginated($limit, $offset, $search = '', $product_type = null, $sort = 'plan', $direction = 'asc')
     {
         $this->db->select('c.*, (SELECT COUNT(*) FROM channels ch WHERE ch.category = c.ID) AS channel_count', FALSE)->from('channelcategory c');
         $this->apply_search($search, array('c.name'));
         if ($product_type !== null) $this->db->where('c.Product_type', (int) $product_type);
-        return $this->db->order_by('c.Product_type', 'ASC')->order_by('c.Column_no', 'ASC')->order_by('c.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+        $direction = strtolower((string) $direction) === 'desc' ? 'DESC' : 'ASC';
+        if ($sort === 'name') {
+            $this->db->order_by('c.name', $direction);
+        } elseif ($sort === 'channels') {
+            $this->db->order_by('channel_count', $direction, FALSE);
+        } else {
+            $this->db->order_by('c.Product_type', $direction)->order_by('c.Column_no', 'ASC');
+        }
+        return $this->db->order_by('c.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
     }
 
     public function packages_count($search = '', $service_type = '', $status = '')

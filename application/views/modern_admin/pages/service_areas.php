@@ -18,7 +18,7 @@ $status_filter = isset($status_filter) ? $status_filter : '';
     <label class="ma-toolbar-field"><span class="sr-only">Search service areas</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search areas or regions..."></label>
     <label class="ma-toolbar-field"><span class="sr-only">Filter dwelling type</span><select name="dwelling"><option value="">All dwelling types</option><option value="all"<?php echo $dwelling_filter === 'all' ? ' selected' : ''; ?>>All</option><option value="sdu"<?php echo $dwelling_filter === 'sdu' ? ' selected' : ''; ?>>SDU</option><option value="mdu"<?php echo $dwelling_filter === 'mdu' ? ' selected' : ''; ?>>MDU</option></select></label>
     <label class="ma-toolbar-field"><span class="sr-only">Filter status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Live</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
-    <div class="ma-toolbar-actions"><button class="ma-btn" type="submit">Filter</button><?php if ($search !== '' || $dwelling_filter !== '' || $status_filter !== ''): ?><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/service-areas'); ?>">Clear</a><?php endif; ?></div>
+    <?php if ($search !== '' || $dwelling_filter !== '' || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/service-areas'); ?>">Clear</a></div><?php endif; ?>
   </form>
 
   <?php if (!$items): ?>

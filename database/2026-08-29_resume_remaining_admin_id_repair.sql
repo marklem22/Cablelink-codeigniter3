@@ -1,0 +1,39 @@
+-- Resume the local repair after the first five ALTER statements completed.
+-- advisory's old zero timestamp default is incompatible with the current
+-- MariaDB SQL mode, so normalize the two affected values first.
+
+UPDATE `advisory`
+SET `date_updated` = CURRENT_TIMESTAMP
+WHERE `date_updated` = '0000-00-00 00:00:00';
+
+ALTER TABLE `advisory`
+    MODIFY `date_updated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 30;
+
+ALTER TABLE `advisory_text`
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 58;
+
+ALTER TABLE `channels`
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 388;
+
+ALTER TABLE `cabletv`
+    MODIFY `date_updated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 3;
+
+ALTER TABLE `areas`
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 28;
+
+ALTER TABLE `newratesareas`
+    ADD PRIMARY KEY (`ID`),
+    MODIFY `ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    AUTO_INCREMENT = 92;

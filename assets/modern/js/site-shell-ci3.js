@@ -19,7 +19,6 @@
     if (legacyHeader) legacyHeader.remove();
     if (legacyMobile) legacyMobile.remove();
     if (legacyFooter) legacyFooter.remove();
-    document.querySelectorAll('#privacy-entry-modal').forEach(function (modal) { modal.remove(); });
   }
   function setActiveLink(scope) {
     scope.querySelectorAll('[data-page-link]').forEach(function (link) {
@@ -857,7 +856,7 @@
     var continueButton;
     var closeButtons;
     var previousFocus = null;
-    var storageKey = 'cablelink-privacy-notice-seen-v2';
+    var storageKey = 'cablelink-privacy-notice-seen-v3';
 
     if (!modal) return;
     continueButton = modal.querySelector('[data-privacy-continue]');

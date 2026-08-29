@@ -63,12 +63,11 @@ if (!$description_items) $description_items = array('');
         <option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option>
       </select>
     </label>
+    <?php if ($search !== '' || $status_filter !== ''): ?>
     <div class="ma-toolbar-actions">
-      <button class="ma-btn" type="submit">Filter</button>
-      <?php if ($search !== '' || $status_filter !== ''): ?>
         <a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/careers'); ?>">Clear</a>
-      <?php endif; ?>
     </div>
+    <?php endif; ?>
   </form>
 
   <?php if (!$items): ?>

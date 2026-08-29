@@ -9,7 +9,6 @@
   var title = dialog && dialog.querySelector('[data-promo-dialog-title]');
   var detail = dialog && dialog.querySelector('[data-promo-dialog-detail]');
   var price = dialog && dialog.querySelector('[data-promo-dialog-price]');
-  var action = dialog && dialog.querySelector('[data-promo-dialog-action]');
   var previousFocus;
 
   if (!cards.length || !dialog || !closeButton || !('showModal' in dialog)) return;
@@ -37,7 +36,6 @@
     var heading = card.querySelector('.card-title');
     var description = card.querySelector('.card-desc');
     var cardPrice = card.querySelector('.card-price');
-    var cardAction = card.querySelector('.card-learn');
 
     if (dialog.open) return;
     previousFocus = document.activeElement;
@@ -46,9 +44,6 @@
     title.textContent = cleanText(heading);
     detail.textContent = cleanText(description);
     price.textContent = cleanText(cardPrice);
-    action.href = cardAction ? cardAction.getAttribute('href') : 'cablelink_contact.html';
-    action.textContent = cardAction ? cleanText(cardAction) : 'Inquire Now';
-    action.classList.toggle('orange-btn', Boolean(cardAction && cardAction.classList.contains('orange-btn')));
     dialog.showModal();
     closeButton.focus();
   }

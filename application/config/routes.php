@@ -105,6 +105,7 @@ $route['admin/catalog/cabletv/save'] = 'Modern_admin/cabletv_save';
 $route['admin/catalog/cabletv/toggle/(:num)'] = 'Modern_admin/cabletv_toggle/$1';
 $route['admin/payment-partners'] = 'Modern_admin/payment_partners';
 $route['admin/payment-partners/save'] = 'Modern_admin/payment_partner_save';
+$route['admin/payment-partners/reorder'] = 'Modern_admin/payment_partner_reorder';
 $route['admin/payment-partners/toggle/(:num)'] = 'Modern_admin/payment_partner_toggle/$1';
 $route['admin/payment-partners/delete/(:num)'] = 'Modern_admin/payment_partner_delete/$1';
 $route['admin/service-areas'] = 'Modern_admin/service_areas';

@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 $path = trim($this->uri->uri_string(), '/');
+$channel_view = $this->input->get('view', TRUE) === 'channels' ? 'channels' : 'categories';
 $sections = array(
     'Overview' => array(array('Dashboard', 'admin', 'dashboard')),
     'Homepage' => array(
@@ -15,7 +16,7 @@ $sections = array(
         array('Offices', 'admin/offices', 'building'),
         array('Careers', 'admin/careers', 'briefcase'),
         array('Troubleshooting', 'admin/troubleshooting', 'tools'),
-        array('Payment Partners', 'admin/payment-partners', 'credit-card'),
+        array('Payment Facilities', 'admin/payment-partners', 'credit-card'),
         array('Service Areas', 'admin/service-areas', 'map-pin'),
         array('Privacy Notice', 'admin/privacy', 'document'),
     ),
@@ -42,6 +43,12 @@ $sections = array(
         <a class="<?php echo $active ? 'active' : ''; ?>" href="<?php echo site_url($item[1]); ?>"<?php echo $active ? ' aria-current="page"' : ''; ?> title="<?php echo html_escape($item[0]); ?>">
           <span class="ma-nav-icon"><?php echo ma_icon($item[2]); ?></span><span class="ma-nav-text"><?php echo html_escape($item[0]); ?></span>
         </a>
+        <?php if ($item[1] === 'admin/channels' && $active): ?>
+          <div class="ma-nav-sub" aria-label="Channel Lineup sections">
+            <a class="<?php echo $channel_view === 'categories' ? 'active' : ''; ?>" href="<?php echo site_url('admin/channels?view=categories'); ?>"<?php echo $channel_view === 'categories' ? ' aria-current="page"' : ''; ?>><span class="ma-nav-text">Categories</span></a>
+            <a class="<?php echo $channel_view === 'channels' ? 'active' : ''; ?>" href="<?php echo site_url('admin/channels?view=channels'); ?>"<?php echo $channel_view === 'channels' ? ' aria-current="page"' : ''; ?>><span class="ma-nav-text">Channels</span></a>
+          </div>
+        <?php endif; ?>
       <?php endforeach; ?>
     <?php endforeach; ?>
   </nav>

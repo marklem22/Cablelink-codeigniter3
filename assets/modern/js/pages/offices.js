@@ -10,6 +10,7 @@
     var detailHours = document.getElementById('selected-office-hours');
     var detailPhoneRow = document.getElementById('selected-office-phone-row');
     var detailPhone = document.getElementById('selected-office-phone');
+    var detailActions = document.getElementById('selected-office-actions');
     var activeCard = null;
     var map = null;
     var cardMarkers = new Map();
@@ -22,8 +23,48 @@
         address: card.dataset.address || card.querySelector('.office-addr').textContent.trim(),
         phone: card.dataset.phone || '',
         workDays: card.dataset.workDays || '',
-        workHours: card.dataset.workHours || ''
+        workHours: card.dataset.workHours || '',
+        mapUrl: card.dataset.mapUrl || '',
+        directionsUrl: card.dataset.directionsUrl || '',
+        streetUrl: card.dataset.streetUrl || ''
       };
+    }
+
+    function safeMapUrl(value) {
+      try {
+        var url = new URL(String(value || '').trim(), window.location.href);
+        return /^https?:$/.test(url.protocol) ? url.href : '';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    function actionIcon(type) {
+      if (type === 'directions') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4l7 7-7 7"></path><path d="M4 11h15"></path><path d="M4 7v8"></path></svg>';
+      if (type === 'map') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg>';
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"></path><path d="M8 7h8"></path><path d="M9 21h6"></path><circle cx="12" cy="12" r="4"></circle></svg>';
+    }
+
+    function updateOfficeActions(details) {
+      if (!detailActions) return;
+      var actions = [
+        { label: 'Directions', type: 'directions', url: safeMapUrl(details.directionsUrl), className: 'office-details__action--primary' },
+        { label: 'View on Map', type: 'map', url: safeMapUrl(details.mapUrl), className: 'office-details__action--map' },
+        { label: 'Street View', type: 'street', url: safeMapUrl(details.streetUrl), className: 'office-details__action--street' }
+      ].filter(function (action) { return action.url !== ''; });
+
+      detailActions.replaceChildren();
+      detailActions.hidden = actions.length === 0;
+      actions.forEach(function (action) {
+        var link = document.createElement('a');
+        link.className = 'office-details__action ' + action.className;
+        link.href = action.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.innerHTML = actionIcon(action.type) + '<span></span>';
+        link.querySelector('span').textContent = action.label;
+        detailActions.appendChild(link);
+      });
     }
 
     function updateOfficeDetails(card) {
@@ -39,6 +80,7 @@
         detailPhone.textContent = details.phone;
         detailPhone.href = details.phone ? 'tel:' + details.phone.replace(/[^\d+]/g, '') : 'tel:';
       }
+      updateOfficeActions(details);
     }
 
     function setActiveCard(card) {

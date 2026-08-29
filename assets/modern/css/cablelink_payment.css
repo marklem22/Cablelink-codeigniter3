@@ -482,6 +482,7 @@ body[data-page='payment'] .banks-section{
   cursor:pointer;
   padding:.2rem 0;
 }
+
 .banks-see-more:hover{color:var(--orange-dark)}
 
 /* ===== HOW IT WORKS ===== */
@@ -1017,7 +1018,7 @@ body.has-bank-modal {
   justify-items: center;
   gap: var(--space-3);
   padding: 0 3rem var(--space-4) 0;
-  border-bottom: 1px solid var(--border);
+
 }
 .bank-details-modal .modal-header img {
   display: block;
