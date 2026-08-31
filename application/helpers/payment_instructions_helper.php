@@ -4,8 +4,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 /**
  * Structured payment-facility instruction helpers.
  *
- * payment_partner_instructions is the canonical relational store for the three
- * supported instruction groups. payment_partners.instructions is deprecated
+ * payment_partner_instructions is the canonical relational store for the
+ * editable instruction groups. payment_partners.instructions is deprecated
  * and left nullable for importing older Cablelink exports. Legacy HTML and the
  * transitional JSON shape remain readable only for migration compatibility.
  */
@@ -266,20 +266,38 @@ if (!function_exists('payment_instruction_sections_from_content')) {
     }
 }
 
+if (!function_exists('payment_instruction_has_content')) {
+    function payment_instruction_has_content($content)
+    {
+        $plain_content = trim(str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags((string) $content), ENT_QUOTES, 'UTF-8')));
+        return $plain_content !== '';
+    }
+}
+
 if (!function_exists('payment_instruction_normalize_sections')) {
     function payment_instruction_normalize_sections($posted)
     {
         $posted = is_array($posted) ? $posted : array();
         $sections = array();
-        foreach (payment_instruction_types() as $type => $title) {
-            $row = isset($posted[$type]) && is_array($posted[$type]) ? $posted[$type] : array();
+        $position = 0;
+        foreach ($posted as $key => $row) {
+            if (!is_array($row)) continue;
+            $type = isset($row['type']) ? (string) $row['type'] : (string) $key;
+            if (!preg_match('/^[a-z][a-z0-9_-]{0,63}$/', $type) || isset($sections[$type])) continue;
+            $section_title = isset($row['title']) ? trim(preg_replace('/\s+/', ' ', (string) $row['title'])) : '';
+            if ($section_title === '') return false;
+            $section_title = function_exists('mb_substr') ? mb_substr($section_title, 0, 100, 'UTF-8') : substr($section_title, 0, 100);
+            $content = payment_instruction_sanitize_html(isset($row['content']) ? $row['content'] : '');
+            if (!payment_instruction_has_content($content)) return false;
             $sections[$type] = array(
                 'type' => $type,
-                'enabled' => !empty($row['enabled']) ? 1 : 0,
-                'content' => payment_instruction_sanitize_html(isset($row['content']) ? $row['content'] : ''),
+                'title' => $section_title,
+                'enabled' => 1,
+                'content' => $content,
+                'display_order' => ++$position,
             );
         }
-        return $sections;
+        return $sections ? $sections : false;
     }
 }
 

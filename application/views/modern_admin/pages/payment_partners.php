@@ -2,16 +2,12 @@
 $items = isset($items) ? $items : array();
 $editing = isset($editing) ? $editing : null;
 $adding = !empty($adding);
-$editing_sections = isset($editing_sections) && is_array($editing_sections) ? $editing_sections : payment_instruction_empty_sections();
+$editing_sections = isset($editing_sections) && is_array($editing_sections) ? $editing_sections : array();
 $search = isset($search) ? $search : '';
 $category_filter = isset($category_filter) ? $category_filter : '';
 $status_filter = isset($status_filter) ? $status_filter : '';
 $categories = array('bank' => 'Bank', 'payment-center' => 'Payment Center', 'e-wallet' => 'E-Wallet', 'other' => 'Other');
-$payment_types = payment_instruction_types();
-$enabled_instruction_count = 0;
-foreach ($payment_types as $instruction_type => $instruction_title) {
-    if (!empty($editing_sections[$instruction_type]['enabled'])) $enabled_instruction_count++;
-}
+$enabled_instruction_count = count($editing_sections);
 $logo_url = $editing && !empty($editing->logo) ? base_url('assets/modern/' . ltrim($editing->logo, '/')) : '';
 $can_reorder = $search === '' && $category_filter === '' && $status_filter === '' && count($items) === (int) $pagination['total'];
 ?>
@@ -68,12 +64,16 @@ $can_reorder = $search === '' && $category_filter === '' && $status_filter === '
 .pfe-instruction-section[hidden]{display:none!important}
 .pfe-instruction-section.is-active:before{content:"";position:absolute;inset:8px -12px;border:2px solid rgba(0,122,254,.30);border-radius:11px;pointer-events:none}
 .pfe-instruction-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 11px}
-.pfe-instruction-label{margin:0;color:#007afe;font-size:14px;font-weight:800}
+.pfe-instruction-title-field{display:block;flex:1 1 auto;min-width:0}
+.pfe-instruction-title-input{display:block;box-sizing:border-box;width:100%;margin:0;padding:2px 0;border:0;border-bottom:1px solid transparent;outline:0;background:transparent;color:#007afe;font:800 14px/1.35 inherit}
+.pfe-instruction-title-input::placeholder{color:#8eabc7;opacity:1}
+.pfe-instruction-title-input:focus{border-bottom-color:#007afe;box-shadow:0 2px 0 rgba(0,122,254,.12)}
 .pfe-instruction-remove{flex:0 0 auto;padding:5px 8px;border:1px solid #ffc4c4;border-radius:7px;background:#fff7f7;color:#c5221f;font-size:10px;font-weight:800;cursor:pointer}
 .pfe-instruction-remove:hover{border-color:#ef8181;background:#fff0f0}
 .pfe-instruction-remove:focus-visible{outline:3px solid rgba(197,34,31,.16);outline-offset:2px}
 .pfe-rich{position:relative;z-index:1;min-height:42px;outline:none;color:#61748f;font-size:13px;line-height:1.65}
 .pfe-rich:focus{color:#364a66}
+.pfe-rich.is-invalid{padding:8px;border:1px solid #e44d4d;border-radius:8px;background:#fff7f7}
 .pfe-rich:empty:before{content:attr(data-placeholder);color:#91a3b8;pointer-events:none}
 .pfe-rich p{margin:0 0 12px}
 .pfe-rich p:last-child{margin-bottom:0}
@@ -88,11 +88,14 @@ $can_reorder = $search === '' && $category_filter === '' && $status_filter === '
 .pfe-instruction-add{padding:10px 16px;border:1px dashed #8eb9d9;border-radius:10px;background:#f7fbff;color:#0b6fb8;font-size:12px;font-weight:900;cursor:pointer}
 .pfe-instruction-add:hover:not(:disabled){background:#edf7ff}
 .pfe-instruction-add:disabled{border-style:solid;border-color:#d6e1eb;background:#f5f7f9;color:#8a9aab;cursor:not-allowed}
-.pfe-instruction-add-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;width:100%;padding:12px;border:1px solid #d9e7f4;border-radius:11px;background:#f8fbfe}
+.pfe-instruction-add-menu{display:flex;align-items:end;gap:10px;width:100%;padding:12px;border:1px solid #d9e7f4;border-radius:11px;background:#f8fbfe}
 .pfe-instruction-add-menu[hidden]{display:none!important}
-.pfe-instruction-add-option{display:flex;align-items:center;justify-content:center;min-height:38px;padding:8px 11px;border:1px dashed #a9c9e9;border-radius:9px;background:#fff;color:#0878ef;font-size:11px;font-weight:800;cursor:pointer}
-.pfe-instruction-add-option:hover{border-style:solid;border-color:#0878ef;background:#edf6ff}
-.pfe-instruction-add-option[hidden]{display:none!important}
+.pfe-instruction-add-field{display:grid;flex:1 1 auto;gap:5px;min-width:0;color:#526780;font-size:11px;font-weight:800}
+.pfe-instruction-add-field input{box-sizing:border-box;width:100%;min-height:38px;padding:8px 10px;border:1px dashed #a9c9e9;border-radius:9px;background:#fff;color:#0d1b3e;font:600 12px/1.3 inherit}
+.pfe-instruction-add-field input:focus{border-style:solid;border-color:#0878ef;outline:3px solid rgba(8,120,239,.12)}
+.pfe-instruction-add-submit{flex:0 0 auto;min-height:38px;padding:8px 12px;border:1px solid #0878ef;border-radius:9px;background:#0878ef;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.pfe-instruction-add-submit:hover{background:#0669cf}
+@media(max-width:520px){.pfe-instruction-add-menu{align-items:stretch;flex-direction:column}.pfe-instruction-add-submit{width:100%}}
 
 .pfe-settings{display:flex;flex-direction:column;min-height:0;overflow-y:auto;border-left:1px solid #dce5ef;background:#fff;min-width:0;overscroll-behavior:contain}
 .pfe-settings-card--format-top{margin:18px 18px 0}
@@ -200,32 +203,32 @@ $can_reorder = $search === '' && $category_filter === '' && $status_filter === '
       </div>
       <div class="pfe-preview-divider"></div>
 
-      <?php foreach ($payment_types as $type => $title):
-        $type_section = isset($editing_sections[$type]) ? $editing_sections[$type] : array('enabled'=>0);
-      ?>
-      <input type="checkbox" name="payment_sections[<?php echo html_escape($type); ?>][enabled]" value="1" data-payment-toggle="<?php echo html_escape($type); ?>"<?php echo !empty($type_section['enabled']) ? ' checked' : ''; ?> hidden>
-      <?php endforeach; ?>
-
-      <?php foreach ($payment_types as $type => $title):
-        $section = isset($editing_sections[$type]) ? $editing_sections[$type] : array('enabled'=>0,'content'=>'');
-        $enabled = !empty($section['enabled']);
+      <?php foreach ($editing_sections as $type => $section):
+        $type = isset($section['type']) ? (string) $section['type'] : (string) $type;
         $content = isset($section['content']) ? (string) $section['content'] : '';
+        $section_title = isset($section['title']) ? trim((string) $section['title']) : '';
       ?>
-      <section class="pfe-instruction-section" data-payment-section="<?php echo html_escape($type); ?>"<?php echo $enabled ? '' : ' hidden'; ?>>
+      <section class="pfe-instruction-section" data-payment-section="<?php echo html_escape($type); ?>">
+        <input type="hidden" name="payment_sections[<?php echo html_escape($type); ?>][type]" value="<?php echo html_escape($type); ?>">
         <div class="pfe-instruction-head">
-          <h3 class="pfe-instruction-label"><?php echo html_escape($title); ?></h3>
-          <button class="pfe-instruction-remove" type="button" data-payment-instruction-remove="<?php echo html_escape($type); ?>"<?php echo !$enabled || $enabled_instruction_count <= 1 ? ' hidden' : ''; ?>>Remove instruction</button>
+          <label class="pfe-instruction-title-field">
+            <span class="sr-only">Instruction heading</span>
+            <input class="pfe-instruction-title-input" type="text" name="payment_sections[<?php echo html_escape($type); ?>][title]" value="<?php echo html_escape($section_title); ?>" maxlength="100" placeholder="e.g. Over-the-Counter" required>
+          </label>
+          <button class="pfe-instruction-remove" type="button" data-payment-instruction-remove="<?php echo html_escape($type); ?>"<?php echo $enabled_instruction_count <= 1 ? ' hidden' : ''; ?>>Remove instruction</button>
         </div>
-        <div class="pfe-rich" contenteditable="true" spellcheck="true" data-payment-rich="<?php echo html_escape($type); ?>" data-placeholder="Enter <?php echo html_escape(strtolower($title)); ?> instructions here."><?php echo $content; ?></div>
+        <div class="pfe-rich" contenteditable="true" spellcheck="true" data-payment-rich="<?php echo html_escape($type); ?>" data-placeholder="Enter payment instructions here."><?php echo $content; ?></div>
         <textarea name="payment_sections[<?php echo html_escape($type); ?>][content]" data-payment-source="<?php echo html_escape($type); ?>" hidden><?php echo html_escape($content); ?></textarea>
       </section>
       <?php endforeach; ?>
       <div class="pfe-instruction-add-row">
         <button class="pfe-instruction-add" type="button" id="pfe-add-instruction" aria-expanded="false" aria-controls="pfe-add-instruction-menu">+ Add instruction</button>
-        <div class="pfe-instruction-add-menu" id="pfe-add-instruction-menu" aria-label="Choose an instruction type" hidden>
-          <?php foreach ($payment_types as $type => $title): ?>
-          <button class="pfe-instruction-add-option" type="button" data-payment-toggle-button="<?php echo html_escape($type); ?>">+ Add <?php echo html_escape($title); ?></button>
-          <?php endforeach; ?>
+        <div class="pfe-instruction-add-menu" id="pfe-add-instruction-menu" aria-label="Add an instruction" hidden>
+          <label class="pfe-instruction-add-field" for="pfe-add-instruction-title">
+            Instruction heading
+            <input type="text" id="pfe-add-instruction-title" maxlength="100" placeholder="e.g. Over-the-Counter">
+          </label>
+          <button class="pfe-instruction-add-submit" type="button" id="pfe-add-instruction-submit">+ Add instruction</button>
         </div>
       </div>
     </article>
@@ -249,6 +252,7 @@ $can_reorder = $search === '' && $category_filter === '' && $status_filter === '
           <button type="button" data-format="insertOrderedList" title="Numbered list">1. List</button>
           <button type="button" data-format="letteredList" title="Lettered list">A. List</button>
           <button type="button" data-format="createLink" title="Add hyperlink">Link</button>
+          <button type="button" data-format="unlink" title="Remove link from selected text">Unlink</button>
           <button type="button" data-format="removeFormat" title="Clear formatting">Clear</button>
         </div>
       </section>
@@ -260,7 +264,6 @@ $can_reorder = $search === '' && $category_filter === '' && $status_filter === '
         <label class="pfe-field">Category<select name="category"><?php foreach ($categories as $value => $label): ?><option value="<?php echo $value; ?>"<?php echo $editing && $editing->category === $value ? ' selected' : ''; ?>><?php echo $label; ?></option><?php endforeach; ?></select></label>
         <label class="pfe-field">Logo path<input type="text" id="pfe-logo-path" name="logo" value="<?php echo html_escape($editing ? $editing->logo : ''); ?>" placeholder="remittance/bdo.png"><small>Keep the existing path or upload a replacement below.</small></label>
         <label class="pfe-field">Upload logo<input type="file" id="pfe-logo-file" name="logo_file" accept="image/*"></label>
-        <label class="pfe-field">External URL <span style="font-weight:500;color:#8a9bad">(optional)</span><input type="url" id="pfe-external-url" name="url" maxlength="500" value="<?php echo html_escape($editing ? $editing->url : ''); ?>" placeholder="https://..."><small>Click a URL in the preview to edit it here.</small></label>
       </section>
     <div class="pfe-settings-scroll">
       <section class="pfe-settings-card">
@@ -295,10 +298,11 @@ window.CablelinkAdminSetupPaymentFacilityEditor=function(root){
   var logoPlaceholder=form.querySelector('#pfe-logo-placeholder');
   var nameInput=form.querySelector('#pfe-name');
   var slugInput=form.querySelector('#pfe-slug');
-  var externalUrlInput=form.querySelector('#pfe-external-url');
   var addInstructionButton=form.querySelector('#pfe-add-instruction');
   var addInstructionMenu=form.querySelector('#pfe-add-instruction-menu');
-  var currentEditor=null,currentSection=null,activePreviewLink=null,slugTouched=!!(slugInput&&slugInput.value);
+  var addInstructionTitle=form.querySelector('#pfe-add-instruction-title');
+  var addInstructionSubmit=form.querySelector('#pfe-add-instruction-submit');
+  var currentEditor=null,currentSection=null,slugTouched=!!(slugInput&&slugInput.value);
   var typeLabels={otc:'Over-the-Counter',online:'Online payment',atm:'ATM Payment'};
 
   function sourceFor(type){return form.querySelector('[data-payment-source="'+type+'"]');}
@@ -317,7 +321,6 @@ window.CablelinkAdminSetupPaymentFacilityEditor=function(root){
     var old=form.querySelectorAll('.pfe-instruction-section.is-active');
     for(var i=0;i<old.length;i++)old[i].classList.remove('is-active');
     currentEditor=editor||null;
-    activePreviewLink=null;
     currentSection=currentEditor?currentEditor.closest('[data-payment-section]'):null;
     if(currentSection)currentSection.classList.add('is-active');
     var buttons=formatbar?formatbar.querySelectorAll('[data-format]'):[];
@@ -332,31 +335,11 @@ window.CablelinkAdminSetupPaymentFacilityEditor=function(root){
   for(var i=0;i<editors.length;i++){
     (function(editor){
       editor.addEventListener('focus',function(){setCurrent(editor);});
-      editor.addEventListener('input',function(){syncEditor(editor);});
+      editor.addEventListener('input',function(){editor.classList.remove('is-invalid');editor.removeAttribute('aria-invalid');syncEditor(editor);});
       editor.addEventListener('paste',function(){setTimeout(function(){syncEditor(editor);},0);});
-      editor.addEventListener('click',function(event){
-        var link=event.target&&event.target.closest?event.target.closest('a[href]'):null;
-        if(!link||!editor.contains(link))return;
-        event.preventDefault();
-        setCurrent(editor);
-        activePreviewLink=link;
-        if(externalUrlInput){
-          externalUrlInput.value=link.getAttribute('href')||'';
-          externalUrlInput.focus({preventScroll:true});
-        }
-      });
     })(editors[i]);
   }
   setCurrent(null);
-
-  if(externalUrlInput)externalUrlInput.addEventListener('input',function(){
-    if(!activePreviewLink||!form.contains(activePreviewLink))return;
-    var value=externalUrlInput.value.trim();
-    if(value==='')activePreviewLink.removeAttribute('href');
-    else activePreviewLink.setAttribute('href',value);
-    var editor=activePreviewLink.closest('[data-payment-rich]');
-    syncEditor(editor);
-  });
 
   if(formatbar)formatbar.addEventListener('mousedown',function(ev){
     var button=ev.target.closest('[data-format]');
@@ -389,86 +372,80 @@ window.CablelinkAdminSetupPaymentFacilityEditor=function(root){
     syncEditor(currentEditor);
   });
 
-  var toggles=form.querySelectorAll('[data-payment-toggle]');
   function enabledInstructionCount(){
-    var count=0;
-    for(var i=0;i<toggles.length;i++)if(toggles[i].checked)count++;
-    return count;
+    return form.querySelectorAll('[data-payment-section]').length;
   }
   function updateRemovalControls(){
     var canRemove=enabledInstructionCount()>1;
     var buttons=form.querySelectorAll('[data-payment-instruction-remove]');
     for(var i=0;i<buttons.length;i++){
-      var type=buttons[i].getAttribute('data-payment-instruction-remove');
-      var toggle=form.querySelector('[data-payment-toggle="'+type+'"]');
-      buttons[i].hidden=!canRemove||!toggle||!toggle.checked;
+      buttons[i].hidden=!canRemove;
     }
   }
   function updateAddInstructionControl(){
     if(!addInstructionButton)return;
-    var available=form.querySelectorAll('[data-payment-toggle-button]:not([hidden])').length;
-    addInstructionButton.disabled=available===0;
-    addInstructionButton.textContent=available===0?'All instructions added':'+ Add instruction';
-    if(available===0&&addInstructionMenu){
-      addInstructionMenu.hidden=true;
-      addInstructionButton.setAttribute('aria-expanded','false');
-    }
+    addInstructionButton.disabled=false;
+    addInstructionButton.textContent='+ Add instruction';
   }
-  function updateToggle(toggle){
-    var type=toggle.getAttribute('data-payment-toggle'),section=sectionFor(type),editor=editorFor(type);
-    var button=form.querySelector('[data-payment-toggle-button="'+type+'"]');
-    if(section)section.hidden=!toggle.checked;
-    if(button)button.hidden=toggle.checked;
-    if(!toggle.checked&&currentSection===section)setCurrent(null);
-    updateAddInstructionControl();
+  function escapeHtml(value){return String(value||'').replace(/[&<>"']/g,function(character){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[character];});}
+  function bindEditor(editor){
+    editor.addEventListener('focus',function(){setCurrent(editor);});
+    editor.addEventListener('input',function(){editor.classList.remove('is-invalid');editor.removeAttribute('aria-invalid');syncEditor(editor);});
+    editor.addEventListener('paste',function(){setTimeout(function(){syncEditor(editor);},0);});
+  }
+  function bindRemoveButton(button){
+    button.addEventListener('click',function(){
+      var section=button.closest('[data-payment-section]');
+      var titleInput=section?section.querySelector('.pfe-instruction-title-input'):null;
+      var title=titleInput&&titleInput.value.trim()?titleInput.value.trim():'this instruction';
+      if(enabledInstructionCount()<=1){updateRemovalControls();return;}
+      var removeInstruction=function(){if(currentSection===section)setCurrent(null);if(section)section.remove();updateRemovalControls();};
+      var options={title:'Remove instruction?',message:'Remove the '+title+' instruction? The deletion becomes permanent after you save.',confirmLabel:'Remove instruction',danger:true};
+      if(window.CablelinkAdminConfirm){window.CablelinkAdminConfirm(options).then(function(approved){if(approved)removeInstruction();});}else if(window.confirm(options.message)){removeInstruction();}
+    });
+  }
+  function createInstructionSection(type,title){
+    var section=document.createElement('section');
+    section.className='pfe-instruction-section';section.setAttribute('data-payment-section',type);
+    var key=escapeHtml(type),label=escapeHtml(title);
+    section.innerHTML='<input type="hidden" name="payment_sections['+key+'][type]" value="'+key+'">'
+      +'<div class="pfe-instruction-head"><label class="pfe-instruction-title-field"><span class="sr-only">Instruction heading</span><input class="pfe-instruction-title-input" type="text" name="payment_sections['+key+'][title]" value="'+label+'" maxlength="100" placeholder="e.g. Over-the-Counter" required></label><button class="pfe-instruction-remove" type="button" data-payment-instruction-remove="'+key+'">Remove instruction</button></div>'
+      +'<div class="pfe-rich" contenteditable="true" spellcheck="true" data-payment-rich="'+key+'" data-placeholder="Enter payment instructions here."></div><textarea name="payment_sections['+key+'][content]" data-payment-source="'+key+'" hidden></textarea>';
+    return section;
+  }
+  function addInstruction(){
+    var title=addInstructionTitle?addInstructionTitle.value.trim():'';
+    if(!title){if(addInstructionTitle){addInstructionTitle.setCustomValidity('Enter an instruction heading.');addInstructionTitle.reportValidity();addInstructionTitle.focus();}return;}
+    if(addInstructionTitle)addInstructionTitle.setCustomValidity('');
+    var type='custom_'+Date.now().toString(36)+'_'+Math.floor(Math.random()*1000000).toString(36);
+    var section=createInstructionSection(type,title),row=form.querySelector('.pfe-instruction-add-row');
+    if(row&&row.parentNode)row.parentNode.insertBefore(section,row);
+    var editor=section.querySelector('[data-payment-rich]');
+    if(editor)bindEditor(editor);
+    var removeButton=section.querySelector('[data-payment-instruction-remove]');
+    if(removeButton)bindRemoveButton(removeButton);
+    if(addInstructionTitle)addInstructionTitle.value='';
+    if(addInstructionMenu)addInstructionMenu.hidden=true;
+    if(addInstructionButton)addInstructionButton.setAttribute('aria-expanded','false');
     updateRemovalControls();
+    if(editor)editor.focus({preventScroll:true});
   }
-  for(var t=0;t<toggles.length;t++){
-    toggles[t].addEventListener('change',function(){
-      updateToggle(this);
-    });
-    updateToggle(toggles[t]);
-  }
-  var typeButtons=form.querySelectorAll('[data-payment-toggle-button]');
-  for(var b=0;b<typeButtons.length;b++){
-    typeButtons[b].addEventListener('click',function(){
-      var type=this.getAttribute('data-payment-toggle-button');
-      var toggle=form.querySelector('[data-payment-toggle="'+type+'"]');
-      if(!toggle||toggle.checked)return;
-      toggle.checked=true;
-      toggle.dispatchEvent(new Event('change',{bubbles:true}));
-      if(addInstructionMenu)addInstructionMenu.hidden=true;
-      if(addInstructionButton)addInstructionButton.setAttribute('aria-expanded','false');
-      var editor=editorFor(type);
-      if(editor)editor.focus({preventScroll:true});
-    });
-  }
+  if(addInstructionSubmit)addInstructionSubmit.addEventListener('click',addInstruction);
+  if(addInstructionTitle)addInstructionTitle.addEventListener('keydown',function(event){
+    if(event.key==='Enter'){event.preventDefault();addInstruction();}
+  });
+  if(addInstructionTitle)addInstructionTitle.addEventListener('input',function(){addInstructionTitle.setCustomValidity('');});
   if(addInstructionButton&&addInstructionMenu)addInstructionButton.addEventListener('click',function(){
     if(addInstructionButton.disabled)return;
     var opening=addInstructionMenu.hidden;
     addInstructionMenu.hidden=!opening;
     addInstructionButton.setAttribute('aria-expanded',opening?'true':'false');
+    if(opening&&addInstructionTitle)addInstructionTitle.focus({preventScroll:true});
   });
   var removeButtons=form.querySelectorAll('[data-payment-instruction-remove]');
-  for(var d=0;d<removeButtons.length;d++){
-    removeButtons[d].addEventListener('click',function(){
-      var type=this.getAttribute('data-payment-instruction-remove');
-      var title=typeLabels[type]||'this payment type';
-      if(enabledInstructionCount()<=1){updateRemovalControls();return;}
-      var removeInstruction=function(){
-        var editor=editorFor(type),source=sourceFor(type);
-        var toggle=form.querySelector('[data-payment-toggle="'+type+'"]');
-        if(editor)editor.innerHTML='';
-        if(source)source.value='';
-        if(toggle){
-          toggle.checked=false;
-          toggle.dispatchEvent(new Event('change',{bubbles:true}));
-        }
-      };
-      var options={title:'Remove instruction?',message:'Remove the '+title+' instruction? The deletion becomes permanent after you save.',confirmLabel:'Remove instruction',danger:true};
-      if(window.CablelinkAdminConfirm){window.CablelinkAdminConfirm(options).then(function(approved){if(approved)removeInstruction();});}else if(window.confirm(options.message)){removeInstruction();}
-    });
-  }
+  for(var d=0;d<removeButtons.length;d++)bindRemoveButton(removeButtons[d]);
+  updateAddInstructionControl();
+  updateRemovalControls();
 
   if(logoChoose&&logoFile)logoChoose.addEventListener('click',function(){logoFile.click();});
   if(logoPreview)logoPreview.addEventListener('error',function(){
@@ -488,7 +465,22 @@ window.CablelinkAdminSetupPaymentFacilityEditor=function(root){
   if(slugInput)slugInput.addEventListener('input',function(){slugTouched=true;});
   if(nameInput&&slugInput)nameInput.addEventListener('input',function(){if(!slugTouched||slugInput.value.trim()==='')slugInput.value=slugify(nameInput.value);});
 
-  form.addEventListener('submit',function(){syncAll();});
+  form.addEventListener('submit',function(event){
+    syncAll();
+    var editors=form.querySelectorAll('[data-payment-rich]');
+    for(var i=0;i<editors.length;i++){
+      var editor=editors[i],text=(editor.textContent||'').replace(/\u00a0/g,' ').trim();
+      editor.classList.toggle('is-invalid',text==='');
+      editor.setAttribute('aria-invalid',text===''?'true':'false');
+      if(text===''){
+        event.preventDefault();
+        setCurrent(editor);
+        editor.focus({preventScroll:true});
+        window.alert('Enter instruction text before saving.');
+        return;
+      }
+    }
+  });
 };
 window.CablelinkAdminSetupPaymentFacilityEditor(document);
 </script>

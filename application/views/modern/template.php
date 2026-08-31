@@ -40,12 +40,12 @@
   </script>
   <script src="assets/modern/js/site-config.js?v=ci3-20260823" defer></script>
   <script src="assets/modern/js/site-shell-ci3.js?v=ci3-20260828-privacy-modal" defer></script>
-  <script src="assets/modern/js/ci3-forms.js?v=ci3-20260828-contact-delivery" defer></script>
+  <script src="assets/modern/js/ci3-forms.js?v=ci3-20260831-careers-delivery" defer></script>
   <?php foreach ($head_scripts as $src): ?>
     <script src="<?php echo html_escape($src); ?>" defer></script>
   <?php endforeach; ?>
 </head>
-<body<?php echo $body_class ? ' class="'.html_escape($body_class).'"' : ''; ?> data-page="<?php echo html_escape($nav_page); ?>">
+<body<?php echo $body_class ? ' class="'.html_escape($body_class).'"' : ''; ?> data-page="<?php echo html_escape(isset($body_page) && $body_page !== '' ? $body_page : $nav_page); ?>" data-nav-page="<?php echo html_escape($nav_page); ?>">
   <?php $this->load->view('modern/partials/header'); ?>
   <?php $this->load->view($content_view, isset($content_data) ? $content_data : array()); ?>
   <?php $this->load->view('modern/partials/footer'); ?>

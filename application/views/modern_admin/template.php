@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?php echo html_escape($page_title); ?> &mdash; Cablelink Admin</title>
 <link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin.css?v=20260827-admin-system'); ?>">
-<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260829-page-actions'); ?>">
-<?php if (isset($content_view) && $content_view === 'modern_admin/pages/offices'): ?>
+<link rel="stylesheet" href="<?php echo base_url('assets/modern/admin/admin-enhancements.css?v=20260901-service-area-radius'); ?>">
+<?php if (isset($content_view) && ($content_view === 'modern_admin/pages/offices' || $content_view === 'modern_admin/pages/service_areas')): ?>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <?php endif; ?>
 <style>
@@ -72,10 +72,15 @@
     </div>
   </section>
 </div>
-<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260829-stable-file-dirty-state'); ?>"></script>
-<?php if (isset($content_view) && $content_view === 'modern_admin/pages/offices'): ?>
+<script src="<?php echo base_url('assets/modern/admin/admin.js?v=20260901-carousel-published-date'); ?>"></script>
+<?php if (isset($content_view) && ($content_view === 'modern_admin/pages/offices' || $content_view === 'modern_admin/pages/service_areas')): ?>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="<?php echo base_url('assets/modern/admin/office-map-preview.js?v=20260829-office-single-discard'); ?>"></script>
+<?php endif; ?>
+<?php if (isset($content_view) && $content_view === 'modern_admin/pages/offices'): ?>
+<script src="<?php echo base_url('assets/modern/admin/office-map-preview.js?v=20260901-office-coordinates-hidden'); ?>"></script>
+<?php endif; ?>
+<?php if (isset($content_view) && $content_view === 'modern_admin/pages/service_areas'): ?>
+<script src="<?php echo base_url('assets/modern/admin/service-area-map-preview.js?v=20260901-radius'); ?>"></script>
 <?php endif; ?>
 </body>
 </html>

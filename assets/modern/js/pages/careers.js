@@ -25,16 +25,4 @@
   }
   position.addEventListener('change', updateSelectedCareer);
   selectButtons.forEach(function (button) { button.addEventListener('click', function () { selectCareer(button.dataset.selectCareer); }); });
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    status.hidden = false;
-    if (!form.checkValidity()) {
-      status.textContent = 'Complete all required fields and acknowledge the Privacy Notice before preparing this inquiry.';
-      status.className = 'form-status has-error';
-      form.reportValidity();
-      return;
-    }
-    status.textContent = 'This prototype does not transmit personal information. A secure Careers application endpoint and approved employment consent wording are required before applications can be accepted.';
-    status.className = 'form-status';
-  });
 }());

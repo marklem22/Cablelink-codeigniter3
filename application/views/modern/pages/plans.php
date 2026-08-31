@@ -8,7 +8,7 @@ $basic_495_count = isset($channel_lineups['plus']) && (int)$channel_lineups['plu
 $basic_plus_count = isset($channel_lineups['premium']) && (int)$channel_lineups['premium']->channel_count > 0 ? (int)$channel_lineups['premium']->channel_count : 126;
 $cable_plan_payload = array();
 foreach ($cable_plans as $plan) {
-    $cable_plan_payload[] = array('name'=>(string)$plan->name,'channels'=>(int)$plan->channels,'price'=>$plan->price===null?null:(int)$plan->price,'cableType'=>(string)$plan->cableType,'flyer'=>(string)$plan->flyer);
+    $cable_plan_payload[] = array('name'=>(string)$plan->name,'channels'=>(int)$plan->channels,'price'=>$plan->price===null?null:(int)$plan->price,'cableType'=>(string)$plan->cableType,'flyer'=>(string)$plan->flyer,'features'=>isset($plan->features) ? $plan->features : array(),'badge'=>isset($plan->badge) ? (string)$plan->badge : '');
 }
 $bundle_plan_payload = array();
 $meta_defs = array(
@@ -24,7 +24,9 @@ foreach ($internet_plans as $row) {
     $target=$meta_defs[$k]['key'];
     $badge=trim((string)$row->badge);
     $bclass=''; if (stripos($badge,'popular')!==false) $bclass='pop'; elseif ($badge!=='') $bclass='val';
-    $bundle_plan_payload[$target]['items'][]=array('id'=>(int)$row->ID,'spd'=>(int)$row->speed_mbps,'price'=>(int)$row->monthly_price,'badge'=>$badge,'bClass'=>$bclass);
+    $features = isset($row->features) ? preg_split('/\r\n|\r|\n/', (string) $row->features) : array();
+    $features = array_values(array_filter(array_map('trim', $features), function ($feature) { return $feature !== ''; }));
+    $bundle_plan_payload[$target]['items'][]=array('id'=>(int)$row->ID,'spd'=>(int)$row->speed_mbps,'price'=>(int)$row->monthly_price,'badge'=>$badge,'bClass'=>$bclass,'features'=>$features);
 }
 if (empty($bundle_plan_payload['sc_docsis']['items'])) {
     $bundle_plan_payload['sc_docsis']['items']=array(array('spd'=>20,'price'=>588),array('spd'=>30,'price'=>888),array('spd'=>35,'price'=>999),array('spd'=>50,'price'=>1088),array('spd'=>88,'price'=>1388),array('spd'=>120,'price'=>1699));
@@ -275,7 +277,7 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
 
       var cablePlans = <?php echo json_encode($cable_plan_payload, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE); ?>;
       cablePlans = cablePlans.map(function(plan){
-        if (plan.name === 'Basic Plus') plan.highlight = true;
+        if (plan.name === 'Basic Plus' || plan.badge) plan.highlight = true;
         return plan;
       });
 
@@ -291,6 +293,7 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
       };
 
       function fmt(n) { return n.toLocaleString('en-PH') }
+      function esc(value) { return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
       /* ── Build Bundle Card ── */
       function bundleCard(item, meta) {
@@ -302,6 +305,11 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
         var ctaCls = meta.techSVG === 'wifi' ? (isPopular ? 'cta-orange-glow' : 'cta-orange') : 'cta-blue';
         var familyLabel = meta.cardType === 'turbo' ? 'Turbocharged' : 'Supercharged';
         var technologyClass = meta.techSVG === 'wifi' ? ' is-iblaze' : ' is-fiberlink';
+        var planFeatures = item.features && item.features.length ? item.features.slice() : [item.spd + ' Mbps Internet', meta.channels + ' Live Channels', meta.tv + ' Cable Package', meta.techLabel];
+        var speedFeatureIndex = planFeatures.findIndex(function (feature) { return /^\s*\d+\s*mbps\s+internet\b/i.test(String(feature || '')); });
+        if (speedFeatureIndex === -1) planFeatures.unshift(item.spd + ' Mbps Internet');
+        else planFeatures[speedFeatureIndex] = item.spd + ' Mbps Internet';
+        var featureMarkup = planFeatures.map(function (feature) { return '<li>' + ck + ' ' + esc(feature) + '</li>'; }).join('');
 
         return '<div class="plan-card ' + meta.cardType + technologyClass + cardExtra + '" data-search="' + meta.searchTerms + '">'
           + (hasBadge ? '<div class="card-badge ' + item.bClass + '">' + item.badge + '</div>' : '')
@@ -312,12 +320,7 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
           + '</div>'
           + '<div class="card-body">'
           + '<div class="card-price"><span class="cp-sym">₱</span><span class="cp-val">' + fmt(item.price) + '</span><span class="cp-mo">/mo</span></div>'
-          + '<ul class="card-feats">'
-          + '<li>' + ck + ' ' + item.spd + ' Mbps Internet</li>'
-          + '<li>' + ck + ' ' + meta.channels + ' Live Channels</li>'
-          + '<li>' + ck + ' ' + meta.tv + ' Cable Package</li>'
-          + '<li>' + ck + ' ' + meta.techLabel + '</li>'
-          + '</ul>'
+          + '<ul class="card-feats">' + featureMarkup + '</ul>'
           + '<a href="<?php echo site_url('apply'); ?>?service=bundle&family=' + meta.cardType + '&tech=' + (meta.techSVG === 'wifi' ? 'iblaze' : 'fiberlink') + '&speed=' + item.spd + '&price=' + item.price + '&tv=' + encodeURIComponent(meta.tv) + '" class="card-cta ' + ctaCls + '">Get Connected</a>'
           + '</div>'
           + '</div>';
@@ -327,11 +330,13 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
       function cableCard(plan) {
         var hasPrice = plan.price !== null;
         var highlight = plan.highlight;
+        var cableFeatures = plan.features && plan.features.length ? plan.features : [plan.channels + ' Live Channels', plan.cableType, 'No Internet Required'];
+        var cableFeatureMarkup = cableFeatures.map(function (feature) { return '<li>' + SVG.ckO + ' ' + esc(feature) + '</li>'; }).join('');
         var cardExtra = highlight ? ' is-popular' : '';
         var applyParams = '?service=tv&tvplan=' + encodeURIComponent(plan.name.toLowerCase().replace(/\s+/g, '-')) + '&tvname=' + encodeURIComponent(plan.name) + (hasPrice ? '&price=' + plan.price : '');
         var destination = hasPrice ? '<?php echo site_url('apply'); ?>' + applyParams : '<?php echo site_url('contact'); ?>';
         return '<div class="plan-card cable-only' + cardExtra + '">'
-          + (highlight ? '<div class="card-badge pop">Most Channels</div>' : '')
+          + (highlight ? '<div class="card-badge pop">' + esc(plan.badge || 'Most Channels') + '</div>' : '')
           + '<div class="card-top ct-cable">'
           + '<div class="ct-tech">' + SVG.tv + 'Cable TV</div>'
           + '<div class="ct-plan-name">' + plan.name + '</div>'
@@ -343,11 +348,7 @@ if (empty($bundle_plan_payload['sc_docsis']['items'])) {
             ? '<span class="cp-sym">₱</span><span class="cp-val">' + fmt(plan.price) + '</span><span class="cp-mo">/mo</span>'
             : '<span class="cp-na">Inquire for Price</span>')
           + '</div>'
-          + '<ul class="card-feats">'
-          + '<li>' + SVG.ckO + ' ' + plan.channels + ' Live Channels</li>'
-          + '<li>' + SVG.ckO + ' ' + plan.cableType + '</li>'
-          + '<li>' + SVG.ckO + ' No Internet Required</li>'
-          + '</ul>'
+          + '<ul class="card-feats">' + cableFeatureMarkup + '</ul>'
           + '<a href="' + destination + '" class="card-cta ' + (hasPrice ? 'cta-orange-glow' : 'cta-outline') + '">' +
           (hasPrice ? 'Get Connected' : 'Contact for Price') + '</a>'
           + '</div>'

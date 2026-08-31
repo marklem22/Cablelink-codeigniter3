@@ -381,25 +381,36 @@ class Apply_Now extends CI_Controller{
 		}
 
 		$this->email->initialize($config);
-
-		$sendData = '<h2 style="font-family:Arial,sans-serif;margin:0 0 16px">New Cablelink Website Application</h2>';
-		$sendData .= '<table cellpadding="6" cellspacing="0" style="font-family:Arial,sans-serif;border-collapse:collapse;width:100%;max-width:760px">';
-		foreach ($ContactData as $key => $input) {
-			if ($key === 'package_id') {
-				$convert_pkg = $this->Subscribe->get_single_package($input);
-				$input = !empty($convert_pkg['package_name']) ? $convert_pkg['package_name'] : $input;
-			}
-			$label = ucwords(str_replace('_', ' ', (string)$key));
-			$sendData .= '<tr><td style="border-bottom:1px solid #e5e7eb;width:190px"><strong>'
-				. html_escape($label)
-				. '</strong></td><td style="border-bottom:1px solid #e5e7eb">'
-				. nl2br(html_escape((string)$input))
-				. '</td></tr>';
-		}
-		$sendData .= '</table>';
-		$sendData .= '<p style="font-family:Arial,sans-serif;color:#64748b">Supporting documents are stored securely and can be opened from the authenticated Applications page in the Cablelink CMS.</p>';
-
 		$this->email->clear(TRUE);
+		$document_keys = array('Valid ID File' => 'Valid ID', 'Proof of Billing File' => 'Proof of Billing');
+		$document_previews = '';
+		foreach ($document_keys as $key => $label) {
+			$relative_path = !empty($ContactData[$key]) ? ltrim((string)$ContactData[$key], '/\\') : '';
+			$absolute_path = $relative_path !== '' ? FCPATH . str_replace('/', DIRECTORY_SEPARATOR, $relative_path) : '';
+			if ($absolute_path === '' || !is_file($absolute_path)) continue;
+			$extension = strtolower(pathinfo($absolute_path, PATHINFO_EXTENSION));
+			if (in_array($extension, array('jpg', 'jpeg', 'png'), true)) {
+				$this->email->attach($absolute_path, 'inline', basename($absolute_path));
+				$cid = $this->email->attachment_cid($absolute_path);
+				$document_previews .= '<div style="margin:18px 0 0;"><div style="margin:0 0 8px;color:#0d3570;font:700 13px Arial,sans-serif;">' . html_escape($label) . '</div><img src="cid:' . html_escape($cid) . '" alt="' . html_escape($label) . ' preview" style="display:block;max-width:100%;height:auto;border:1px solid #dce7f3;border-radius:10px;background:#f8fbff;"></div>';
+			} else {
+				$this->email->attach($absolute_path, 'attachment', basename($absolute_path));
+				$document_previews .= '<p style="margin:18px 0 0;color:#213752;font:400 14px Arial,sans-serif;line-height:1.5;"><strong>' . html_escape($label) . '</strong> is attached to this email.</p>';
+			}
+		}
+		$details = '';
+		foreach ($ContactData as $key => $input) {
+			if (isset($document_keys[$key])) continue;
+			$label = html_escape((string)$key);
+			$value = nl2br(html_escape((string)$input));
+			if ($key === 'Email' && filter_var($input, FILTER_VALIDATE_EMAIL)) {
+				$email = html_escape((string)$input);
+				$value = '<a href="mailto:' . $email . '" style="color:#0878ef;text-decoration:none;font-weight:700;">' . $email . '</a>';
+			}
+			$details .= '<tr><td style="padding:11px 0;border-bottom:1px solid #e5edf6;color:#657791;font:600 12px Arial,sans-serif;vertical-align:top;width:38%;">' . $label . '</td><td style="padding:11px 0;border-bottom:1px solid #e5edf6;color:#12284a;font:400 14px Arial,sans-serif;line-height:1.5;">' . $value . '</td></tr>';
+		}
+		$reference = !empty($ContactData['Application Reference']) ? (string)$ContactData['Application Reference'] : 'New application';
+		$sendData = '<!doctype html><html><body style="margin:0;padding:0;background:#eef4fa;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef4fa;"><tr><td align="center" style="padding:32px 16px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#fff;border:1px solid #dce7f3;border-radius:16px;overflow:hidden;"><tr><td style="padding:28px 32px;background:#0d3570;color:#fff;"><div style="font:700 12px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8fcbff;">Cablelink Website</div><h1 style="margin:8px 0 0;font:700 27px Arial,sans-serif;color:#fff;">New service application</h1><p style="margin:9px 0 0;font:400 14px Arial,sans-serif;line-height:1.5;color:#d9ebff;">A customer submitted a new connection application.</p></td></tr><tr><td style="padding:28px 32px 32px;"><div style="margin:0 0 18px;padding:13px 15px;border-left:4px solid #ff7b1a;border-radius:4px;background:#fff7ef;color:#6c4a2e;font:700 14px Arial,sans-serif;">' . html_escape($reference) . '</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' . $details . '</table><div style="margin:24px 0 0;color:#0d3570;font:700 13px Arial,sans-serif;text-transform:uppercase;letter-spacing:.8px;">Supporting documents</div><p style="margin:8px 0 0;color:#6b7f98;font:400 12px Arial,sans-serif;line-height:1.5;">The original files are attached. Image files are previewed below; they remain available in the authenticated Applications page.</p>' . $document_previews . '</td></tr></table></td></tr></table></body></html>';
 		$this->email->from($from_address, $from_name);
 		$this->email->to($recipient);
 		if (!$is_local) {

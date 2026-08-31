@@ -783,7 +783,7 @@
   document.addEventListener('change', function (event) {
     var control = event.target;
     var form = control.form;
-    if (!isLiveFilterForm(form) || !control.matches('select')) return;
+    if (!isLiveFilterForm(form) || !control.matches('select, input[type="date"]')) return;
     runLiveFilter(form);
   });
 
@@ -869,7 +869,7 @@
 
     var opensEditor = false;
     url.searchParams.forEach(function (value, key) {
-      if (key === 'add' || key.indexOf('add_') === 0 || key === 'edit' || key.indexOf('edit_') === 0 || key === 'answer' || key === 'subareas' || key === 'manage_channels') {
+      if (key === 'add' || key.indexOf('add_') === 0 || key === 'edit' || key.indexOf('edit_') === 0 || key === 'answer' || key === 'manage_channels') {
         opensEditor = value !== '';
       }
     });
@@ -894,6 +894,347 @@
 
     editorCache.set(key, { promise: request, expires: Date.now() + editorCacheLifetime });
     return request;
+  }
+
+  function setupPlanBuilder(root) {
+    (root || document).querySelectorAll('[data-plan-editor-preview]').forEach(function (editor) {
+      if (editor.getAttribute('data-plan-builder-ready') === 'true') return;
+      editor.setAttribute('data-plan-builder-ready', 'true');
+      var form = editor.closest('form');
+      if (!form) return;
+      var featuresSource = form.querySelector('[data-plan-features-source]');
+      var featuresList = form.querySelector('[data-plan-feature-list]');
+      var manualKeyToggle = form.querySelector('[data-plan-key-manual]');
+      var keyInput = form.elements.package_name;
+      var isNewPlan = String(form.elements.id && form.elements.id.value) === '0';
+      var draggedFeature = null;
+      var tierList = form.querySelector('[data-plan-tier-list]');
+
+      function setValue(name, nextValue) {
+        var input = form.elements[name];
+        if (!input) return;
+        input.value = nextValue;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      function slug(value) {
+        return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      }
+      function updateGeneratedKey() {
+        if (!isNewPlan || !keyInput || (manualKeyToggle && manualKeyToggle.checked)) return;
+        var family = slug(form.elements.plan_family && form.elements.plan_family.value);
+        var technology = slug(form.elements.technology && form.elements.technology.value);
+        var firstTierSpeed = form.querySelector('[name="tier_speed[]"]');
+        var speed = slug(firstTierSpeed && firstTierSpeed.value);
+        var service = slug(form.elements.service_type && form.elements.service_type.value);
+        var parts = [family, technology, speed].filter(Boolean);
+        if (!parts.length && service) parts.push(service, 'plan');
+        keyInput.value = parts.join('-');
+        keyInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      function updatePlanRequirements() {
+        var service = String(form.elements.service_type && form.elements.service_type.value || '');
+        var needsInternetFields = service === 'bundle' || service === 'internet';
+        var tierEditor = form.querySelector('.ma-plan-tier-editor');
+        if (tierEditor) tierEditor.hidden = service === 'cabletv';
+        var cablePriceControl = form.querySelector('[data-cable-price-control]');
+        if (cablePriceControl) cablePriceControl.hidden = service !== 'cabletv';
+        ['plan_family', 'technology'].forEach(function (name) {
+          if (form.elements[name]) form.elements[name].required = needsInternetFields;
+        });
+      }
+      function applyFamilyPackageRule() {
+        if (String(form.elements.service_type && form.elements.service_type.value || '') !== 'bundle') return;
+        var family = String(form.elements.plan_family && form.elements.plan_family.value || '');
+        if (family === 'supercharged') setValue('tv_package', 'Basic Plus');
+        if (family === 'turbocharged') setValue('tv_package', 'Basic Lite');
+      }
+      function updatePlanSaveAvailability() {
+        window.setTimeout(function () {
+          var service = String(form.elements.service_type && form.elements.service_type.value || '');
+          var internetPlan = service === 'bundle' || service === 'internet';
+          var isComplete = Boolean(String(form.elements.display_name && form.elements.display_name.value || '').trim())
+            && Boolean(service)
+            && Boolean(String(featuresSource && featuresSource.value || '').trim());
+          if (internetPlan) {
+            isComplete = isComplete
+              && Boolean(String(form.elements.plan_family && form.elements.plan_family.value || '').trim())
+              && Boolean(String(form.elements.technology && form.elements.technology.value || '').trim())
+              && Array.prototype.some.call(form.querySelectorAll('[name="tier_speed[]"]'), function (speedInput) { var row = speedInput.closest('.ma-plan-tier-row'); var priceInput = row && row.querySelector('[name="tier_price[]"]'); return Number(speedInput.value) > 0 && priceInput && Number(priceInput.value) > 0; });
+          }
+          form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+            button.disabled = !isComplete || !form.__maEditorDirty;
+            button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
+          });
+        }, 0);
+      }
+      function syncFeatureSource() {
+        if (!featuresSource || !featuresList) return;
+        var values = Array.prototype.map.call(featuresList.querySelectorAll('input'), function (input) { return input.value.trim(); }).filter(Boolean);
+        featuresSource.value = values.join('\n');
+        featuresSource.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      function addFeature(value) {
+        if (!featuresList) return;
+        var row = document.createElement('div');
+        row.className = 'ma-plan-feature-row';
+        row.draggable = true;
+        row.setAttribute('data-plan-feature-row', '');
+        row.innerHTML = '<span class="ma-plan-feature-grip" aria-hidden="true">&#10247;</span><input type="text" maxlength="180" placeholder="e.g. 50 Mbps Internet"><button class="ma-btn ma-btn-small ma-btn-danger" type="button" aria-label="Remove feature">Remove</button>';
+        var input = row.querySelector('input');
+        input.value = value || '';
+        input.addEventListener('input', syncFeatureSource);
+        row.querySelector('button').addEventListener('click', function () { row.remove(); syncFeatureSource(); });
+        row.addEventListener('dragstart', function (event) { draggedFeature = row; row.classList.add('is-dragging'); event.dataTransfer.effectAllowed = 'move'; });
+        row.addEventListener('dragend', function () { draggedFeature = null; row.classList.remove('is-dragging'); });
+        row.addEventListener('dragover', function (event) { if (draggedFeature && draggedFeature !== row) event.preventDefault(); });
+        row.addEventListener('drop', function (event) { if (!draggedFeature || draggedFeature === row) return; event.preventDefault(); featuresList.insertBefore(draggedFeature, row); syncFeatureSource(); });
+        featuresList.appendChild(row);
+      }
+      function setFeatureLines(lines) {
+        if (!featuresList) return;
+        featuresList.replaceChildren();
+        lines.forEach(addFeature);
+        syncFeatureSource();
+      }
+      function syncInternetSpeedFeature() {
+        var service = String(form.elements.service_type && form.elements.service_type.value || '');
+        if (service !== 'bundle' && service !== 'internet') return;
+        var firstSpeed = form.querySelector('[name="tier_speed[]"]');
+        var speed = firstSpeed ? Math.round(Number(firstSpeed.value)) : 0;
+        if (!speed || !featuresList) return;
+        var speedLabel = speed + ' Mbps Internet';
+        var featureInputs = Array.prototype.slice.call(featuresList.querySelectorAll('input'));
+        var speedFeature = featureInputs.find(function (input) { return /^\s*\d+\s*mbps\s+internet\b/i.test(input.value); });
+        if (speedFeature) {
+          if (speedFeature.value !== speedLabel) {
+            speedFeature.value = speedLabel;
+            syncFeatureSource();
+          }
+          return;
+        }
+        addFeature(speedLabel);
+        featuresList.insertBefore(featuresList.lastElementChild, featuresList.firstElementChild);
+        syncFeatureSource();
+      }
+
+      if (featuresSource && featuresList) {
+        var initialFeatures = String(featuresSource.value || '').split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+        setFeatureLines(initialFeatures);
+      }
+      var addFeatureButton = form.querySelector('[data-plan-feature-add]');
+      if (addFeatureButton) addFeatureButton.addEventListener('click', function () { addFeature(''); var input = featuresList.lastElementChild.querySelector('input'); input.focus(); syncFeatureSource(); });
+
+      if (manualKeyToggle && keyInput) {
+        manualKeyToggle.addEventListener('change', function () { keyInput.readOnly = !manualKeyToggle.checked; if (!manualKeyToggle.checked) updateGeneratedKey(); });
+      }
+      ['service_type', 'plan_family', 'technology'].forEach(function (name) {
+        var input = form.elements[name];
+        if (input) input.addEventListener('input', updateGeneratedKey);
+        if (input) input.addEventListener('change', updateGeneratedKey);
+      });
+      if (form.elements.plan_family) form.elements.plan_family.addEventListener('change', applyFamilyPackageRule);
+      var cablePriceEnabled = form.querySelector('[data-cable-price-enabled]');
+      var cablePrice = form.querySelector('[data-cable-price]');
+      function updateCablePriceControl() {
+        if (!cablePrice || !cablePriceEnabled) return;
+        cablePrice.disabled = !cablePriceEnabled.checked;
+        if (!cablePriceEnabled.checked) cablePrice.value = '';
+      }
+      if (cablePriceEnabled) cablePriceEnabled.addEventListener('change', updateCablePriceControl);
+      updateCablePriceControl();
+      function bindTierRow(row) {
+        if (!row || row.getAttribute('data-plan-tier-ready') === 'true') return;
+        row.setAttribute('data-plan-tier-ready', 'true');
+        var removeButton = row.querySelector('[data-plan-tier-remove]');
+        if (removeButton) removeButton.addEventListener('click', function () {
+          var confirmRemoval = typeof window.CablelinkAdminConfirm === 'function'
+            ? window.CablelinkAdminConfirm({
+              kicker: 'Remove tier',
+              title: 'Remove this speed and price tier?',
+              message: 'This tier will be removed from the plan when you save your changes.',
+              confirmLabel: 'Remove tier',
+              danger: true
+            })
+            : Promise.resolve(window.confirm('Remove this speed and price tier?'));
+          confirmRemoval.then(function (approved) {
+            if (!approved) return;
+            row.remove();
+            normaliseTierDisplayNames();
+            syncInternetSpeedFeature();
+            updatePlanSaveAvailability();
+          });
+        });
+        row.querySelectorAll('input').forEach(function (input) {
+          input.addEventListener('input', function () {
+            updateGeneratedKey();
+            syncInternetSpeedFeature();
+            updatePlanSaveAvailability();
+          });
+        });
+      }
+      function addTier(speed, price, badge, visible) {
+        if (!tierList) return;
+        var row = document.createElement('div');
+        row.className = 'ma-plan-tier-row';
+        row.innerHTML = '<label>Speed<input type="number" min="1" name="tier_speed[]" placeholder="Mbps"></label><label>Price<input type="number" min="0" step=".01" name="tier_price[]" placeholder="PHP"></label><label class="ma-check"><input type="checkbox" name="tier_popular[]" value="1">Mark as most popular</label><label class="ma-check"><input type="checkbox" name="tier_display[]" value="1" checked>Live</label><button type="button" class="ma-btn ma-btn-small ma-btn-danger" data-plan-tier-remove>Remove</button>';
+        var inputs = row.querySelectorAll('input'); inputs[0].value = speed || ''; inputs[1].value = price || ''; inputs[2].checked = /popular/i.test(String(badge || '')); inputs[3].checked = visible !== false;
+        bindTierRow(row);
+        tierList.appendChild(row);
+        normaliseTierDisplayNames();
+      }
+      function normaliseTierDisplayNames() {
+        if (!tierList) return;
+        tierList.querySelectorAll('.ma-plan-tier-row').forEach(function (row, index) {
+          var toggle = row.querySelector('[name^="tier_display"]');
+          if (toggle) toggle.name = 'tier_display[' + index + ']';
+          var popularToggle = row.querySelector('[name^="tier_popular"]');
+          if (popularToggle) popularToggle.name = 'tier_popular[' + index + ']';
+        });
+      }
+      if (tierList) tierList.querySelectorAll('.ma-plan-tier-row').forEach(bindTierRow);
+      if (tierList) tierList.addEventListener('change', function (event) {
+        if (!event.target.matches('[name^="tier_popular"]') || !event.target.checked) return;
+        tierList.querySelectorAll('[name^="tier_popular"]').forEach(function (toggle) { if (toggle !== event.target) toggle.checked = false; });
+      });
+      var addTierButton = form.querySelector('[data-plan-tier-add]');
+      if (addTierButton) addTierButton.addEventListener('click', function () { addTier(); tierList.lastElementChild.querySelector('[name="tier_speed[]"]').focus(); updatePlanSaveAvailability(); });
+      if (tierList && !tierList.children.length) addTier();
+      normaliseTierDisplayNames();
+      syncInternetSpeedFeature();
+      form.addEventListener('input', function () { updatePlanRequirements(); updatePlanSaveAvailability(); });
+      form.addEventListener('change', function () { updatePlanRequirements(); updatePlanSaveAvailability(); });
+
+      var templates = {
+        'super-iblaze': { service_type: 'bundle', plan_family: 'supercharged', technology: 'iblaze', tv_package: 'Basic Plus', description: 'DOCSIS cable internet bundled with Basic Plus.', features: ['30 Mbps Internet', '126 Live Channels', 'Basic Plus Cable Package', 'DOCSIS Cable'] },
+        'super-fiberlink': { service_type: 'bundle', plan_family: 'supercharged', technology: 'fiberlink', tv_package: 'Basic Plus', description: 'FTTH fiber internet bundled with Basic Plus.', features: ['50 Mbps Internet', '126 Live Channels', 'Basic Plus Cable Package', 'FTTH Fiber'] },
+        'turbo-iblaze': { service_type: 'bundle', plan_family: 'turbocharged', technology: 'iblaze', tv_package: 'Basic Lite', description: 'DOCSIS cable internet bundled with Basic Lite.', features: ['30 Mbps Internet', '54 Live Channels', 'Basic Lite Cable Package', 'DOCSIS Cable'] },
+        'turbo-fiberlink': { service_type: 'bundle', plan_family: 'turbocharged', technology: 'fiberlink', tv_package: 'Basic Lite', description: 'FTTH fiber internet bundled with Basic Lite.', features: ['50 Mbps Internet', '54 Live Channels', 'Basic Lite Cable Package', 'FTTH Fiber'] }
+      };
+      function applyTemplate(templateKey) {
+        var template = templates[templateKey];
+        if (!template) return;
+        ['service_type', 'plan_family', 'technology', 'tv_package', 'description'].forEach(function (name) { setValue(name, template[name]); });
+        setFeatureLines(template.features);
+        updateGeneratedKey();
+      }
+      form.querySelectorAll('[data-plan-template]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          applyTemplate(button.getAttribute('data-plan-template'));
+        });
+      });
+      var defaultTemplate = editor.getAttribute('data-plan-template-default');
+      if (defaultTemplate && isNewPlan) applyTemplate(defaultTemplate);
+      updatePlanRequirements();
+      updateGeneratedKey();
+      updatePlanSaveAvailability();
+    });
+  }
+
+  function setupPlanEditorPreview(root) {
+    (root || document).querySelectorAll('[data-plan-editor-preview]').forEach(function (editor) {
+      if (editor.getAttribute('data-plan-preview-ready') === 'true') return;
+      editor.setAttribute('data-plan-preview-ready', 'true');
+      var form = editor.closest('form');
+      if (!form) return;
+
+      function field(name) { return form.elements[name]; }
+      function value(name) { var input = field(name); return input ? String(input.value || '').trim() : ''; }
+      function titleCase(value) { return value ? value.charAt(0).toUpperCase() + value.slice(1) : ''; }
+      function update() {
+        var family = value('plan_family');
+        var technology = value('technology');
+        var service = value('service_type');
+        var isCable = service === 'cabletv';
+        var firstTier = form.querySelector('[name="tier_speed[]"]');
+        var firstTierRow = firstTier && firstTier.closest('.ma-plan-tier-row');
+        var speed = firstTier ? String(firstTier.value || '').trim() : '';
+        var priceField = firstTierRow && firstTierRow.querySelector('[name="tier_price[]"]');
+        var price = isCable ? value('cable_price') : (priceField ? String(priceField.value || '').trim() : '');
+        var tvPackage = value('tv_package');
+        var description = value('description');
+        var features = value('features').split(/\r?\n/).map(function (item) { return item.trim(); }).filter(Boolean);
+        var popularTier = form.querySelector('[name^="tier_popular"]:checked');
+        var badge = isCable ? (form.elements.badge ? value('badge') : String(editor.getAttribute('data-plan-badge') || '')) : (popularTier ? 'Most Popular' : '');
+        var name = value('display_name') || value('package_name') || 'Plan name';
+        var familyLabel = family ? titleCase(family) : (service === 'cabletv' ? 'Cable TV' : 'Plan family');
+      var technologyLabel = technology === 'fiberlink' ? 'FiberLink@Home' : (technology === 'iblaze' ? 'I-Blaze@Home' : 'Choose a technology');
+        var card = editor.querySelector('[data-plan-preview-card]');
+        var top = editor.querySelector('[data-plan-preview-top]');
+        var badgeNode = editor.querySelector('[data-plan-preview-badge]');
+        if (!card || !top || !badgeNode) return;
+        var cableCard = editor.querySelector('[data-cable-preview-card]');
+        card.hidden = isCable;
+        if (cableCard) cableCard.hidden = !isCable;
+        if (isCable && cableCard) {
+          var cableFeatures = features.length ? features : ['Add cable card features to see them here.'];
+          var channelText = cableFeatures.find(function (item) { return /live channels/i.test(item); }) || 'Live Channels';
+          cableCard.querySelector('[data-cable-preview-name]').textContent = name;
+          cableCard.querySelector('[data-cable-preview-channels]').textContent = channelText;
+          var cableBadge = cableCard.querySelector('[data-cable-preview-badge]');
+          cableBadge.textContent = badge;
+          cableBadge.hidden = !badge;
+          var cablePriceBox = cableCard.querySelector('[data-cable-preview-price]');
+          cablePriceBox.hidden = !price;
+          cableCard.querySelector('[data-cable-preview-inquire]').hidden = Boolean(price);
+          cableCard.querySelector('[data-cable-preview-price-value]').textContent = price ? Number(price).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '\u2014';
+          cableCard.querySelector('[data-cable-preview-cta]').textContent = price ? 'Get Connected' : 'Contact for Price';
+          var cableList = cableCard.querySelector('[data-cable-preview-features]');
+          cableList.replaceChildren();
+          cableFeatures.forEach(function (item) { var li = document.createElement('li'); li.textContent = item; cableList.appendChild(li); });
+          return;
+        }
+
+        card.classList.toggle('is-fiberlink', technology === 'fiberlink');
+        card.classList.toggle('is-iblaze', technology === 'iblaze');
+        card.classList.toggle('is-cable', isCable);
+        top.classList.toggle('is-turbo', family === 'turbocharged' || technology === 'iblaze');
+        editor.querySelector('[data-plan-preview-family]').textContent = isCable ? 'Cable TV' : familyLabel;
+        editor.querySelector('[data-plan-preview-speed]').closest('.ma-plan-preview-speed').hidden = isCable;
+        var cableName = editor.querySelector('[data-plan-preview-cable-name]');
+        cableName.hidden = !isCable;
+        cableName.textContent = name;
+        editor.querySelector('[data-plan-preview-speed]').textContent = speed || '\u2014';
+        var brand = editor.querySelector('[data-plan-preview-brand]');
+      brand.hidden = !technology || isCable;
+      if (technology) {
+        brand.src = technology === 'fiberlink' ? brand.getAttribute('data-fiberlink-src') : brand.getAttribute('data-iblaze-src');
+        brand.alt = technologyLabel;
+      } else {
+        brand.removeAttribute('src');
+        brand.alt = '';
+      }
+        editor.querySelector('[data-plan-preview-name]').textContent = name;
+        editor.querySelector('[data-plan-preview-name]').hidden = true;
+        var priceBox = editor.querySelector('[data-plan-preview-price]').closest('.ma-plan-preview-price');
+        var inquire = editor.querySelector('[data-plan-preview-inquire]');
+        priceBox.hidden = isCable && !price;
+        inquire.hidden = !isCable || Boolean(price);
+        editor.querySelector('[data-plan-preview-price]').textContent = price ? Number(price).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '\u2014';
+        badgeNode.textContent = badge;
+        badgeNode.hidden = !badge;
+
+        if (!features.length) {
+          if (speed) features.push(speed + ' Mbps Internet');
+          if (tvPackage) features.push(tvPackage + ' Cable Package');
+          if (technology) features.push(technology === 'fiberlink' ? 'FiberLink / FTTH' : 'I-Blaze / DOCSIS Cable');
+          if (description) features.push(description);
+        }
+        if (!features.length) features.push('Add plan features to see them here.');
+        var list = editor.querySelector('[data-plan-preview-features]');
+        list.replaceChildren();
+        features.forEach(function (item) {
+          var li = document.createElement('li');
+          li.textContent = item;
+          list.appendChild(li);
+        });
+        editor.querySelector('.ma-plan-preview-cta').textContent = isCable && !price ? 'Contact for Price' : 'Get Connected';
+      }
+
+      form.addEventListener('input', update);
+      form.addEventListener('change', update);
+      update();
+    });
   }
 
   function installEditor(html, requestedDrawerId) {
@@ -922,6 +1263,11 @@
       if (typeof window.CablelinkAdminSetupOfficeMapPreview === 'function') {
         window.CablelinkAdminSetupOfficeMapPreview(importedDrawer);
       }
+      if (typeof window.CablelinkAdminSetupServiceAreaMapPreview === 'function') {
+        window.CablelinkAdminSetupServiceAreaMapPreview(importedDrawer);
+      }
+      setupPlanBuilder(importedDrawer);
+      setupPlanEditorPreview(importedDrawer);
       setupEditorFormState(importedDrawer);
       setupSortableTables(importedDrawer);
     });
@@ -1000,6 +1346,8 @@
   // Keep this in the same scope as setupSortableTables. The tabs initializer
   // below runs in its own closure, so calling it there prevents every admin
   // table from being enhanced at page load.
+  setupPlanBuilder(document);
+  setupPlanEditorPreview(document);
   setupEditorFormState(document);
   setupSortableTables(document);
 })();

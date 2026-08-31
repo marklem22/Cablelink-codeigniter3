@@ -23,7 +23,8 @@ ALTER TABLE `areas`
   ADD COLUMN IF NOT EXISTS `fiberlink_available` TINYINT(1) NOT NULL DEFAULT 0 AFTER `iblaze_available`,
   ADD COLUMN IF NOT EXISTS `latitude` DECIMAL(10,7) NULL AFTER `fiberlink_available`,
   ADD COLUMN IF NOT EXISTS `longitude` DECIMAL(10,7) NULL AFTER `latitude`,
-  ADD COLUMN IF NOT EXISTS `display` TINYINT(1) NOT NULL DEFAULT 1 AFTER `longitude`,
+  ADD COLUMN IF NOT EXISTS `coverage_radius` INT UNSIGNED NOT NULL DEFAULT 4500 AFTER `longitude`,
+  ADD COLUMN IF NOT EXISTS `display` TINYINT(1) NOT NULL DEFAULT 1 AFTER `coverage_radius`,
   ADD COLUMN IF NOT EXISTS `display_order` INT NOT NULL DEFAULT 0 AFTER `display`;
 
 

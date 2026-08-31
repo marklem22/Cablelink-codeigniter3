@@ -32,7 +32,7 @@
         <a href="<?= site_url('internet-plans') ?>">Internet Plans</a>
         <a href="<?= site_url('plans') ?>#group-cable">Cable TV Packages</a>
         <a href="<?= site_url('plans') ?>">Plans &amp; Pricing</a>
-        <a href="<?= site_url('services') ?>">Enterprise</a>
+        <a href="<?= site_url('services') ?>#enterprise-service-catalog">Enterprise</a>
       </nav>
 
       <nav class="global-footer__column" aria-label="Company navigation">

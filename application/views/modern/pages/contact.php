@@ -78,7 +78,7 @@
 <form action="<?php echo site_url('contactus/leave_message'); ?>" class="contact-form"  id="contactus-form" method="post">
 <div class="contact-form__heading">
 <h2>Send us a message</h2>
-<p>Complete the form and your email app will open with your message ready to send.</p>
+<p>Complete the form and our Customer Service team will receive your message.</p>
 </div>
 <div class="contact-form__fields">
 <div class="field contact-form__field--wide">

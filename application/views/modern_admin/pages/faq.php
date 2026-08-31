@@ -7,6 +7,8 @@ $answers_modal_open = $editing && ($answer_editing || $this->input->get('manage_
 $answer_entry_modal_open = $editing && (bool) $answer_editing;
 $search = isset($search) ? $search : '';
 $audience_filter = isset($audience_filter) ? $audience_filter : '';
+$topic_filter = isset($topic_filter) ? (int) $topic_filter : 0;
+$topic_options = isset($topic_options) ? $topic_options : array();
 $status_filter = isset($status_filter) ? $status_filter : '';
 ?>
 <section class="ma-panel">
@@ -15,10 +17,11 @@ $status_filter = isset($status_filter) ? $status_filter : '';
     <span class="ma-count"><?php echo (int) $pagination['total']; ?> topics</span>
   </div>
   <form class="ma-toolbar" method="get" action="<?php echo site_url('admin/faq'); ?>">
-    <label class="ma-toolbar-field"><span class="sr-only">Search FAQ topics, questions, or answers</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search topics, questions, or answers..."></label>
-    <label class="ma-toolbar-field"><span class="sr-only">Filter audience</span><select name="audience"><option value="">All audiences</option><option value="subs"<?php echo $audience_filter === 'subs' ? ' selected' : ''; ?>>Subscribers</option><option value="non_subs"<?php echo $audience_filter === 'non_subs' ? ' selected' : ''; ?>>Non-subscribers</option></select></label>
-    <label class="ma-toolbar-field"><span class="sr-only">Filter status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Live</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
-    <?php if ($search !== '' || $audience_filter !== '' || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/faq'); ?>">Clear</a></div><?php endif; ?>
+    <label class="ma-toolbar-field"><span class="ma-toolbar-filter-label">Search</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search topics, questions, or answers..."></label>
+    <label class="ma-toolbar-field"><span class="ma-toolbar-filter-label">Audience</span><select name="audience"><option value="">All audiences</option><option value="subs"<?php echo $audience_filter === 'subs' ? ' selected' : ''; ?>>Subscribers</option><option value="non_subs"<?php echo $audience_filter === 'non_subs' ? ' selected' : ''; ?>>Non-subscribers</option></select></label>
+    <label class="ma-toolbar-field"><span class="ma-toolbar-filter-label">Topic</span><select name="topic"><option value="">All topics</option><?php foreach ($topic_options as $topic_option): ?><option value="<?php echo (int) $topic_option->ID; ?>"<?php echo $topic_filter === (int) $topic_option->ID ? ' selected' : ''; ?>><?php echo html_escape(character_limiter(strip_tags((string) $topic_option->FAQ), 70, '…')); ?></option><?php endforeach; ?></select></label>
+    <label class="ma-toolbar-field"><span class="ma-toolbar-filter-label">Status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Live</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
+    <?php if ($search !== '' || $audience_filter !== '' || $topic_filter || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/faq'); ?>">Clear</a></div><?php endif; ?>
   </form>
   <?php if (!$topics): ?>
     <p class="ma-empty">No FAQ topics match this view.</p>

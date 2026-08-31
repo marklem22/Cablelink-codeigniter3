@@ -111,8 +111,6 @@ $route['admin/payment-partners/delete/(:num)'] = 'Modern_admin/payment_partner_d
 $route['admin/service-areas'] = 'Modern_admin/service_areas';
 $route['admin/service-areas/save'] = 'Modern_admin/service_area_save';
 $route['admin/service-areas/toggle/(:num)'] = 'Modern_admin/service_area_toggle/$1';
-$route['admin/service-areas/subareas/save'] = 'Modern_admin/service_subarea_save';
-$route['admin/service-areas/subareas/delete/(:num)/(:num)'] = 'Modern_admin/service_subarea_delete/$1/$2';
 $route['admin/privacy'] = 'Modern_admin/privacy';
 $route['admin/privacy/save'] = 'Modern_admin/privacy_save';
 

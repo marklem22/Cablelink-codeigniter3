@@ -147,14 +147,6 @@ class Modern_admin_model extends CI_Model
         return $this->matching_admin_record_exists('areas', array('name' => $name), $exclude_id);
     }
 
-    public function service_subarea_name_exists($area_id, $name, $exclude_id = 0)
-    {
-        return $this->matching_admin_record_exists('newratesareas', array(
-            'area_id' => $area_id,
-            'name' => $name,
-        ), $exclude_id);
-    }
-
     public function carousel_all()
     {
         return $this->db->order_by('display_order', 'ASC')->order_by('ID', 'DESC')->get('carousel')->result();
@@ -546,15 +538,17 @@ class Modern_admin_model extends CI_Model
         return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->get()->result();
     }
 
-    public function channels_count($category_id = null, $search = '', $channel_type = '')
+    public function channels_count($category_id = null, $search = '', $channel_type = '', $plan_product_type = null)
     {
-        if ($category_id !== null) $this->db->where('category', (int) $category_id);
-        if (trim((string) $search) !== '') $this->db->like('name', trim((string) $search));
-        if ($channel_type !== '') $this->db->where('channel_type', $channel_type);
-        return $this->db->count_all_results('channels');
+        $this->db->from('channels');
+        if ($plan_product_type !== null) $this->db->join('channelcategory', 'channelcategory.ID = channels.category', 'inner')->where('channelcategory.Product_type', (int) $plan_product_type);
+        if ($category_id !== null) $this->db->where('channels.category', (int) $category_id);
+        if (trim((string) $search) !== '') $this->db->like('channels.name', trim((string) $search));
+        if ($channel_type !== '') $this->db->where('channels.channel_type', $channel_type);
+        return $this->db->count_all_results();
     }
 
-    public function channels_paginated($limit, $offset = 0, $category_id = null, $search = '', $channel_type = '')
+    public function channels_paginated($limit, $offset = 0, $category_id = null, $search = '', $channel_type = '', $plan_product_type = null)
     {
         $this->db->select('channels.*, channelcategory.name AS category_name, channelcategory.Product_type, channelcategory.Column_no');
         $this->db->from('channels');
@@ -562,6 +556,7 @@ class Modern_admin_model extends CI_Model
         if ($category_id !== null) $this->db->where('channels.category', (int) $category_id);
         if (trim((string) $search) !== '') $this->db->like('channels.name', trim((string) $search));
         if ($channel_type !== '') $this->db->where('channels.channel_type', $channel_type);
+        if ($plan_product_type !== null) $this->db->where('channelcategory.Product_type', (int) $plan_product_type);
         return $this->db->order_by('channels.channel_no', 'ASC')->order_by('channels.ID', 'ASC')->limit((int) $limit, max(0, (int) $offset))->get()->result();
     }
 
@@ -614,6 +609,47 @@ class Modern_admin_model extends CI_Model
         return $this->db->insert('packages', $data);
     }
 
+    public function plan_package_find($id)
+    {
+        return $this->db->where('ID', (int) $id)->get('plan_packages')->row();
+    }
+
+    public function plan_package_tiers($package_id)
+    {
+        return $this->db->where('plan_package_id', (int) $package_id)->order_by('display_order', 'ASC')->order_by('speed_mbps', 'ASC')->get('plan_package_tiers')->result();
+    }
+
+    public function plan_package_key_exists($key, $exclude_id = 0)
+    {
+        return $this->matching_admin_record_exists('plan_packages', array('package_key' => $key), $exclude_id);
+    }
+
+    public function plan_package_save($id, array $data)
+    {
+        if ($id) {
+            $this->db->where('ID', (int) $id)->update('plan_packages', $data);
+            return (int) $id;
+        }
+        if (!$this->db->insert('plan_packages', $data)) return 0;
+        return (int) $this->db->insert_id();
+    }
+
+    public function plan_package_save_tiers($package_id, array $tiers)
+    {
+        $this->db->trans_start();
+        $existing_rows = $this->db->select('speed_mbps, legacy_package_id')->where('plan_package_id', (int) $package_id)->get('plan_package_tiers')->result();
+        $legacy_by_speed = array();
+        foreach ($existing_rows as $existing) $legacy_by_speed[(int) $existing->speed_mbps] = $existing->legacy_package_id === null ? null : (int) $existing->legacy_package_id;
+        $this->db->where('plan_package_id', (int) $package_id)->delete('plan_package_tiers');
+        foreach ($tiers as $tier) {
+            $tier['plan_package_id'] = (int) $package_id;
+            if (isset($legacy_by_speed[(int) $tier['speed_mbps']])) $tier['legacy_package_id'] = $legacy_by_speed[(int) $tier['speed_mbps']];
+            $this->db->insert('plan_package_tiers', $tier);
+        }
+        $this->db->trans_complete();
+        return $this->db->trans_status();
+    }
+
     public function cabletv_find($id)
     {
         return $this->db->where('ID', (int) $id)->get('cabletv')->row();
@@ -653,12 +689,18 @@ class Modern_admin_model extends CI_Model
             ->result();
         if (!$rows) return array();
 
-        $sections = payment_instruction_empty_sections();
+        $sections = array();
         foreach ($rows as $row) {
             $type = (string)$row->instruction_type;
-            if (!isset($sections[$type])) continue;
-            $sections[$type]['enabled'] = (int)$row->enabled;
-            $sections[$type]['content'] = payment_instruction_sanitize_html($row->content);
+            if ($type === '') continue;
+            $content = payment_instruction_sanitize_html($row->content);
+            if (!payment_instruction_has_content($content)) continue;
+            $sections[$type] = array(
+                'type' => $type,
+                'title' => isset($row->title) && trim((string) $row->title) !== '' ? trim((string) $row->title) : $type,
+                'enabled' => (int)$row->enabled,
+                'content' => $content,
+            );
         }
         return $sections;
     }
@@ -675,28 +717,20 @@ class Modern_admin_model extends CI_Model
         }
 
         if ($partner_id && $this->db->table_exists('payment_partner_instructions')) {
-            $orders = array('otc' => 1, 'online' => 2, 'atm' => 3);
-            foreach ($orders as $type => $display_order) {
-                $section = isset($sections[$type]) ? $sections[$type] : array();
+            $has_title = $this->db->field_exists('title', 'payment_partner_instructions');
+            $this->db->where('payment_partner_id', $partner_id)->delete('payment_partner_instructions');
+            foreach ($sections as $type => $section) {
                 $row_data = array(
                     'payment_partner_id' => $partner_id,
                     'instruction_type' => $type,
                     'content' => isset($section['content']) ? (string)$section['content'] : '',
-                    'enabled' => !empty($section['enabled']) ? 1 : 0,
-                    'display_order' => $display_order,
+                    'enabled' => 1,
+                    'display_order' => isset($section['display_order']) ? (int)$section['display_order'] : 0,
                 );
-                $exists = $this->db
-                    ->where('payment_partner_id', $partner_id)
-                    ->where('instruction_type', $type)
-                    ->count_all_results('payment_partner_instructions') > 0;
-                if ($exists) {
-                    $this->db
-                        ->where('payment_partner_id', $partner_id)
-                        ->where('instruction_type', $type)
-                        ->update('payment_partner_instructions', $row_data);
-                } else {
-                    $this->db->insert('payment_partner_instructions', $row_data);
+                if ($has_title) {
+                    $row_data['title'] = isset($section['title']) ? trim((string) $section['title']) : '';
                 }
+                $this->db->insert('payment_partner_instructions', $row_data);
             }
         }
 
@@ -756,7 +790,7 @@ class Modern_admin_model extends CI_Model
 
     public function service_areas_all()
     {
-        $this->db->select('areas.*, (SELECT COUNT(*) FROM newratesareas n WHERE n.area_id = areas.ID) AS subarea_count');
+        $this->db->select('areas.*');
         $this->db->from('areas');
         if ($this->db->field_exists('display_order', 'areas')) $this->db->order_by('display_order', 'ASC');
         return $this->db->order_by('name', 'ASC')->get()->result();
@@ -773,39 +807,28 @@ class Modern_admin_model extends CI_Model
         return $this->db->insert('areas', $data);
     }
 
-    public function service_subareas($area_id)
-    {
-        return $this->db->where('area_id', (int) $area_id)->order_by('name', 'ASC')->get('newratesareas')->result();
-    }
-
-    public function service_subarea_find($id, $area_id)
-    {
-        return $this->db->where('ID', (int) $id)->where('area_id', (int) $area_id)->get('newratesareas')->row();
-    }
-
-    public function service_subarea_save($id, array $data)
-    {
-        if ($id) return $this->db->where('ID', (int) $id)->update('newratesareas', $data);
-        return $this->db->insert('newratesareas', $data);
-    }
-
-    public function service_subarea_delete($id, $area_id)
-    {
-        return $this->db->where('ID', (int) $id)->where('area_id', (int) $area_id)->delete('newratesareas');
-    }
-
-    public function carousel_count($search = '', $status = '')
+    public function carousel_count($search = '', $status = '', $published_date = '')
     {
         $this->apply_search($search, array('name', 'title'));
         $this->apply_display_filter($status);
+        $this->apply_carousel_published_date($published_date);
         return $this->db->count_all_results('carousel');
     }
 
-    public function carousel_paginated($limit, $offset, $search = '', $status = '')
+    public function carousel_paginated($limit, $offset, $search = '', $status = '', $published_date = '')
     {
         $this->apply_search($search, array('name', 'title'));
         $this->apply_display_filter($status);
+        $this->apply_carousel_published_date($published_date);
         return $this->db->order_by('display_order', 'ASC')->order_by('ID', 'DESC')->limit((int) $limit, (int) $offset)->get('carousel')->result();
+    }
+
+    private function apply_carousel_published_date($published_date)
+    {
+        if ($published_date === '' || !$this->db->field_exists('date_updated', 'carousel')) return;
+        // Carousel has no separate publish timestamp; date_updated is the current
+        // publication/update date recorded for each slide.
+        $this->db->where('DATE(`date_updated`) = ' . $this->db->escape((string) $published_date), NULL, FALSE);
     }
 
     public function promo_count($search = '', $status = '')
@@ -896,20 +919,22 @@ class Modern_admin_model extends CI_Model
         return $this->db->order_by('ID', 'DESC')->limit((int) $limit, (int) $offset)->get('application_2')->result();
     }
 
-    public function faq_topics_count($search = '', $audience = '', $status = '')
+    public function faq_topics_count($search = '', $audience = '', $status = '', $topic_id = 0)
     {
         $this->db->from('faq f');
         $this->apply_faq_topic_search($search);
         if ($audience !== '') $this->db->where('f.user_type', $audience);
+        if ((int) $topic_id > 0) $this->db->where('f.ID', (int) $topic_id);
         $this->apply_display_filter($status, 'f.display');
         return $this->db->count_all_results();
     }
 
-    public function faq_topics_paginated($limit, $offset, $search = '', $audience = '', $status = '')
+    public function faq_topics_paginated($limit, $offset, $search = '', $audience = '', $status = '', $topic_id = 0)
     {
         $this->db->select('f.*, (SELECT COUNT(*) FROM faq_answers a WHERE a.category = f.ID) AS answer_count', FALSE)->from('faq f');
         $this->apply_faq_topic_search($search);
         if ($audience !== '') $this->db->where('f.user_type', $audience);
+        if ((int) $topic_id > 0) $this->db->where('f.ID', (int) $topic_id);
         $this->apply_display_filter($status, 'f.display');
         return $this->db->order_by('f.user_type', 'ASC')->order_by('f.category', 'ASC')->order_by('f.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
     }
@@ -975,6 +1000,12 @@ class Modern_admin_model extends CI_Model
 
     public function packages_count($search = '', $service_type = '', $status = '')
     {
+        if ($this->db->table_exists('plan_packages')) {
+            $this->apply_search($search, array('package_key', 'display_name', 'plan_family', 'technology'));
+            if ($service_type !== '') $this->db->where('service_type', $service_type);
+            $this->apply_display_filter($status);
+            return $this->db->count_all_results('plan_packages');
+        }
         $fields = array('package_name');
         if ($this->db->field_exists('display_name', 'packages')) $fields[] = 'display_name';
         $this->apply_search($search, $fields);
@@ -985,6 +1016,14 @@ class Modern_admin_model extends CI_Model
 
     public function packages_paginated($limit, $offset, $search = '', $service_type = '', $status = '')
     {
+        if ($this->db->table_exists('plan_packages')) {
+            $this->db->select('p.*, p.package_key AS package_name, (SELECT MIN(t.speed_mbps) FROM plan_package_tiers t WHERE t.plan_package_id=p.ID) AS speed_mbps, (SELECT MIN(t.monthly_price) FROM plan_package_tiers t WHERE t.plan_package_id=p.ID) AS monthly_price, (SELECT COUNT(*) FROM plan_package_tiers t WHERE t.plan_package_id=p.ID) AS tier_count');
+            $this->db->from('plan_packages p');
+            $this->apply_search($search, array('p.package_key', 'p.display_name', 'p.plan_family', 'p.technology'));
+            if ($service_type !== '') $this->db->where('p.service_type', $service_type);
+            if ($status !== '') $this->db->where('p.display', $status === 'live' ? 1 : 0);
+            return $this->db->order_by('p.display_order', 'ASC')->order_by('p.ID', 'ASC')->limit((int) $limit, (int) $offset)->get()->result();
+        }
         $fields = array('package_name');
         if ($this->db->field_exists('display_name', 'packages')) $fields[] = 'display_name';
         $this->apply_search($search, $fields);
@@ -1027,7 +1066,7 @@ class Modern_admin_model extends CI_Model
     {
         $fields = array('areas.name');
         if ($this->db->field_exists('region_name', 'areas')) $fields[] = 'areas.region_name';
-        $this->db->select('areas.*, (SELECT COUNT(*) FROM newratesareas n WHERE n.area_id = areas.ID) AS subarea_count', FALSE)->from('areas');
+        $this->db->select('areas.*')->from('areas');
         $this->apply_search($search, $fields);
         if ($dwelling !== '') $this->db->where('areas.dwelling_type', $dwelling);
         if ($this->db->field_exists('display', 'areas')) $this->apply_display_filter($status, 'areas.display');

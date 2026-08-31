@@ -5,14 +5,10 @@ $cable_plans = isset($cable_plans) ? $cable_plans : array();
 $coverage_map = array();
 foreach ($service_areas as $area) {
     $notes = trim((string)$area->region_name);
-    if ($notes === '' && !empty($area->subareas)) {
-        $names = array();
-        foreach ($area->subareas as $sub) $names[] = trim((string)$sub->name);
-        $notes = implode(', ', array_slice(array_filter($names), 0, 3));
-    }
     if ($area->latitude !== null && $area->longitude !== null) {
-        if (!empty($area->iblaze_available)) $coverage_map[] = array('provider'=>'iblaze','name'=>(string)$area->name,'lat'=>(float)$area->latitude,'lng'=>(float)$area->longitude,'radius'=>4500,'notes'=>$notes);
-        if (!empty($area->fiberlink_available)) $coverage_map[] = array('provider'=>'fiberlink','name'=>(string)$area->name,'lat'=>(float)$area->latitude,'lng'=>(float)$area->longitude,'radius'=>4500,'notes'=>$notes);
+        $radius = isset($area->coverage_radius) && (int)$area->coverage_radius > 0 ? (int)$area->coverage_radius : 4500;
+        if (!empty($area->iblaze_available)) $coverage_map[] = array('provider'=>'iblaze','name'=>(string)$area->name,'lat'=>(float)$area->latitude,'lng'=>(float)$area->longitude,'radius'=>$radius,'notes'=>$notes);
+        if (!empty($area->fiberlink_available)) $coverage_map[] = array('provider'=>'fiberlink','name'=>(string)$area->name,'lat'=>(float)$area->latitude,'lng'=>(float)$area->longitude,'radius'=>$radius,'notes'=>$notes);
     }
 }
 $js_plans = array('supercharged'=>array('iblaze'=>array(),'fiberlink'=>array()),'turbocharged'=>array('iblaze'=>array(),'fiberlink'=>array()));
@@ -54,12 +50,12 @@ foreach ($internet_plans as $plan) {
 <button aria-selected="false" class="coverage-tab" data-tab="fiberlink" role="tab" type="button"><span class="coverage-tab-dot fiberlink"></span>Fiberlink <span class="coverage-tab-sub">(Fiber Internet)</span></button>
 </div>
 <div class="coverage-items" data-panel="iblaze">
-<?php $shown=0; foreach($service_areas as $area): if(empty($area->iblaze_available)) continue; $meta=trim((string)$area->region_name); if($meta===''&&!empty($area->subareas)) $meta=count($area->subareas).' listed service locations'; ?>
+<?php $shown=0; foreach($service_areas as $area): if(empty($area->iblaze_available)) continue; $meta=trim((string)$area->region_name); ?>
 <button class="coverage-item" data-area="<?php echo html_escape($area->name); ?>" data-provider="iblaze" data-zoom="12.5" type="button"><span aria-hidden="true" class="coverage-item-pin iblaze">●</span><span class="coverage-item-text"><span class="coverage-item-name"><?php echo html_escape($area->name); ?></span><span class="coverage-item-meta"><?php echo html_escape($meta!==''?$meta:'I-Blaze service area'); ?></span></span><span aria-hidden="true" class="coverage-item-chevron">›</span></button>
 <?php $shown++; endforeach; if(!$shown): ?><p class="modern-content-empty">No I-Blaze service areas are currently published.</p><?php endif; ?>
 </div>
 <div class="coverage-items" data-panel="fiberlink" hidden="">
-<?php $shown=0; foreach($service_areas as $area): if(empty($area->fiberlink_available)) continue; $meta=trim((string)$area->region_name); if($meta===''&&!empty($area->subareas)) $meta=count($area->subareas).' listed service locations'; ?>
+<?php $shown=0; foreach($service_areas as $area): if(empty($area->fiberlink_available)) continue; $meta=trim((string)$area->region_name); ?>
 <button class="coverage-item" data-area="<?php echo html_escape($area->name); ?>" data-provider="fiberlink" data-zoom="12.5" type="button"><span aria-hidden="true" class="coverage-item-pin fiberlink">●</span><span class="coverage-item-text"><span class="coverage-item-name"><?php echo html_escape($area->name); ?></span><span class="coverage-item-meta"><?php echo html_escape($meta!==''?$meta:'FiberLink service area'); ?></span></span><span aria-hidden="true" class="coverage-item-chevron">›</span></button>
 <?php $shown++; endforeach; if(!$shown): ?><p class="modern-content-empty">No FiberLink service areas are currently published.</p><?php endif; ?>
 </div>

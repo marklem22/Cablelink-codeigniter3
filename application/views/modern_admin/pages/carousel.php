@@ -3,22 +3,24 @@ $e = isset($editing) ? $editing : null;
 $items = isset($items) ? $items : array();
 $search = isset($search) ? $search : '';
 $status_filter = isset($status_filter) ? $status_filter : '';
+$published_date = isset($published_date) ? $published_date : '';
 ?>
 <section class="ma-panel">
   <div class="ma-panel-head ma-panel-head--toolbar">
     <div><p class="ma-kicker">Database: carousel</p><h2>Carousel slides</h2></div>
     <form class="ma-toolbar" method="get" action="<?php echo site_url('admin/carousel'); ?>">
       <label class="ma-toolbar-field"><span class="sr-only">Search slides</span><input type="search" name="search" value="<?php echo html_escape($search); ?>" placeholder="Search slides..."></label>
+      <label class="ma-toolbar-field"><span>Published date</span><input type="date" name="published_date" value="<?php echo html_escape($published_date); ?>"></label>
       <label class="ma-toolbar-field"><span class="sr-only">Filter by status</span><select name="status"><option value="">All statuses</option><option value="live"<?php echo $status_filter === 'live' ? ' selected' : ''; ?>>Published</option><option value="hidden"<?php echo $status_filter === 'hidden' ? ' selected' : ''; ?>>Hidden</option></select></label>
-      <?php if ($search !== '' || $status_filter !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/carousel'); ?>">Clear</a></div><?php endif; ?>
+      <?php if ($search !== '' || $status_filter !== '' || $published_date !== ''): ?><div class="ma-toolbar-actions"><a class="ma-btn ma-btn-secondary" href="<?php echo site_url('admin/carousel'); ?>">Clear</a></div><?php endif; ?>
     </form>
     <span class="ma-count"><?php echo (int)$pagination['total']; ?> records</span>
   </div>
   <?php if (!$items): ?><p class="ma-empty">No carousel slides match this view.</p><?php else: ?>
-  <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Preview</th><th>Slide</th><th>Order</th><th>Image file</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  <div class="ma-table-wrap"><table class="ma-table"><thead><tr><th>Preview</th><th>Slide</th><th>Order</th><th>Image file</th><th>Published date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     <?php foreach ($items as $item): ?><tr>
       <td><div class="ma-thumb ma-thumb-wide"><?php if ($item->img_name_bg): ?><img loading="lazy" decoding="async" src="<?php echo base_url('assets/img/carousel/' . rawurlencode(basename($item->img_name_bg))); ?>" alt=""><?php endif; ?></div></td>
-      <td><strong><?php echo html_escape($item->title ?: $item->name); ?></strong><small class="ma-table-sub"><?php echo html_escape($item->name); ?></small></td><td><?php echo (int)$item->display_order; ?></td><td><?php echo html_escape($item->img_name_bg); ?></td><td><span class="ma-status <?php echo $item->display ? 'on' : 'off'; ?>"><?php echo $item->display ? 'Published' : 'Hidden'; ?></span></td>
+      <td><strong><?php echo html_escape($item->title ?: $item->name); ?></strong><small class="ma-table-sub"><?php echo html_escape($item->name); ?></small></td><td><?php echo (int)$item->display_order; ?></td><td><?php echo html_escape($item->img_name_bg); ?></td><td><?php echo !empty($item->date_updated) ? html_escape(date('M j, Y', strtotime($item->date_updated))) : '&mdash;'; ?></td><td><span class="ma-status <?php echo $item->display ? 'on' : 'off'; ?>"><?php echo $item->display ? 'Published' : 'Hidden'; ?></span></td>
       <td><div class="ma-row-actions"><a class="ma-btn ma-btn-small" href="<?php echo site_url('admin/carousel') . '?edit=' . (int)$item->ID; ?>">Edit</a><form method="post" action="<?php echo site_url('admin/carousel/toggle/' . (int)$item->ID); ?>"><button class="ma-btn ma-btn-small ma-btn-ghost" type="submit"><?php echo $item->display ? 'Hide' : 'Publish'; ?></button></form></div></td>
     </tr><?php endforeach; ?>
   </tbody></table></div>

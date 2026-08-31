@@ -1,5 +1,4 @@
 <?php $payment_partners = isset($payment_partners) && is_array($payment_partners) ? $payment_partners : array(); ?>
-<?php $payment_types = payment_instruction_types(); ?>
 <style>
 .payment-instructions{color:#60738e;text-align:left}
 .payment-instructions__section{padding:21px 0;border-bottom:1px solid #cfe5fb}
@@ -13,8 +12,8 @@
 .payment-instructions__content ol.payment-instructions__list--lettered{list-style-type:upper-alpha!important}
 .payment-instructions__content li{display:list-item!important;margin:0 0 7px!important;padding-left:2px!important}
 .payment-instructions__content a{color:#007afe;font-weight:700;text-decoration:underline;text-underline-offset:2px}
-.payment-instructions__external{margin:20px 0 0;text-align:left}
 .payment-instructions__continue{width:100%;margin-top:24px;background:#ff7b1a!important;border-color:#ff7b1a!important;color:#fff!important}
+.bank-logo-ph img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 @media(max-width:640px){.payment-instructions__section{padding:17px 0}.payment-instructions__content{font-size:12.5px}}
 </style>
 <main id="main-content">
@@ -54,18 +53,17 @@
           <div class="modal-header gradient-bg img-header"><h2 class="bank-details-modal__title" id="<?php echo html_escape($dialog_id); ?>-title">Payment instructions</h2><button class="bank-details-modal__close" type="button" data-bank-modal-close aria-label="Close payment instructions">&times;</button><?php if (!empty($partner->logo)): ?><img src="<?php echo base_url('assets/modern/'.ltrim($partner->logo,'/')); ?>" alt="<?php echo html_escape($partner->name); ?>"><?php endif; ?></div>
           <div class="modal-body">
             <div class="payment-instructions">
-              <?php $has_instruction_section = false; foreach ($payment_types as $type => $label):
-                $section = isset($instruction_sections[$type]) ? $instruction_sections[$type] : array('enabled'=>0,'content'=>'');
+              <?php $has_instruction_section = false; foreach ($instruction_sections as $section):
                 if (empty($section['enabled'])) continue;
                 $has_instruction_section = true;
+                $section_title = isset($section['title']) && trim((string) $section['title']) !== '' ? trim((string) $section['title']) : 'Payment instructions';
               ?>
                 <section class="payment-instructions__section">
-                  <h3><?php echo html_escape($label); ?></h3>
+                  <h3><?php echo html_escape($section_title); ?></h3>
                   <div class="payment-instructions__content"><?php echo (string) $section['content']; ?></div>
                 </section>
               <?php endforeach; ?>
               <?php if (!$has_instruction_section): ?><p>Payment instructions are not available for this facility yet.</p><?php endif; ?>
-              <?php if (!empty($partner->url)): ?><p class="payment-instructions__external"><a href="<?php echo html_escape($partner->url); ?>" target="_blank" rel="noopener noreferrer">Open payment partner website</a></p><?php endif; ?>
               <button class="button button--primary payment-instructions__continue" type="button" data-bank-modal-close>Continue</button>
             </div>
           </div>

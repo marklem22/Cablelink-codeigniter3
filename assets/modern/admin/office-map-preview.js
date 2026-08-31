@@ -13,13 +13,13 @@
     if (!editor && root && root.querySelector) editor = root.querySelector('[data-office-coordinate-editor]');
     if (!editor) editor = document.querySelector('[data-office-coordinate-editor]');
     if (!editor) return;
-    if (!window.L) return;
     if (editor.getAttribute('data-office-map-ready') === 'true') return;
     editor.setAttribute('data-office-map-ready', 'true');
 
     var mapElement = editor.querySelector('[data-office-map-preview]');
     var latitudeInput = editor.querySelector('[name="latitude"]');
     var longitudeInput = editor.querySelector('[name="longitude"]');
+    var googleMapInput = editor.querySelector('[data-office-google-map]');
     var nameInput = editor.querySelector('[name="name"]');
     var addressInput = editor.querySelector('[name="address"]');
     var phoneInput = editor.querySelector('[name="Phone"]');
@@ -32,18 +32,61 @@
     var phoneOutput = editor.querySelector('[data-office-preview-phone]');
     var hoursOutput = editor.querySelector('[data-office-preview-hours]');
     var statusOutput = editor.querySelector('[data-office-map-status]');
-    if (!mapElement || !latitudeInput || !longitudeInput) return;
+    if (!mapElement) return;
 
     var fallback = [14.5995, 120.9842];
     var initialLatitude = parseCoordinate(latitudeInput, -90, 90);
     var initialLongitude = parseCoordinate(longitudeInput, -180, 180);
-    var map = window.L.map(mapElement, { scrollWheelZoom: false, zoomControl: true })
-      .setView(initialLatitude !== null && initialLongitude !== null ? [initialLatitude, initialLongitude] : fallback, initialLatitude !== null && initialLongitude !== null ? 16 : 11);
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    var map = null;
+    if (window.L) {
+      map = window.L.map(mapElement, { scrollWheelZoom: false, zoomControl: true })
+        .setView(initialLatitude !== null && initialLongitude !== null ? [initialLatitude, initialLongitude] : fallback, initialLatitude !== null && initialLongitude !== null ? 16 : 11);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+    }
     var marker = null;
+    var embedFrame = null;
+
+    function googleEmbedUrl(value) {
+      var source = String(value || '').trim();
+      if (!source) return '';
+      var match = source.match(/<iframe\b[\s\S]*?\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
+      var candidate = match ? match[2] : source;
+      candidate = candidate.replace(/&amp;/g, '&');
+      try {
+        var url = new URL(candidate, window.location.href);
+        var host = url.hostname.toLowerCase();
+        var isGoogleMaps = host === 'google.com' || host === 'www.google.com' || host === 'maps.google.com';
+        return url.protocol === 'https:' && isGoogleMaps && url.pathname.indexOf('/maps/') === 0 ? url.href : '';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    function refreshGoogleEmbed() {
+      var url = googleEmbedUrl(googleMapInput && googleMapInput.value);
+      if (!url) {
+        if (embedFrame) {
+          embedFrame.remove();
+          embedFrame = null;
+        }
+        return false;
+      }
+      if (!embedFrame) {
+        embedFrame = document.createElement('iframe');
+        embedFrame.className = 'ma-office-map-preview-embed';
+        embedFrame.title = 'Google Maps office location preview';
+        embedFrame.loading = 'lazy';
+        embedFrame.referrerPolicy = 'no-referrer-when-downgrade';
+        embedFrame.setAttribute('allowfullscreen', '');
+        mapElement.appendChild(embedFrame);
+      }
+      if (embedFrame.src !== url) embedFrame.src = url;
+      if (statusOutput) statusOutput.textContent = 'Google Maps embed preview.';
+      return true;
+    }
 
     function selectedValue(input) {
       return input ? String(input.value || '').trim() : '';
@@ -99,6 +142,11 @@
       var latitude = parseCoordinate(latitudeInput, -90, 90);
       var longitude = parseCoordinate(longitudeInput, -180, 180);
       refreshSummary();
+      if (refreshGoogleEmbed()) return;
+      if (!map) {
+        if (statusOutput) statusOutput.textContent = 'Add a Google Maps embed or enable the coordinate map preview.';
+        return;
+      }
       if (latitude === null || longitude === null) {
         if (marker) {
           map.removeLayer(marker);
@@ -115,8 +163,9 @@
       if (statusOutput) statusOutput.textContent = 'Live preview: ' + latitude.toFixed(7) + ', ' + longitude.toFixed(7);
     }
 
-    latitudeInput.addEventListener('input', refreshMap);
-    longitudeInput.addEventListener('input', refreshMap);
+    if (latitudeInput) latitudeInput.addEventListener('input', refreshMap);
+    if (longitudeInput) longitudeInput.addEventListener('input', refreshMap);
+    if (googleMapInput) googleMapInput.addEventListener('input', refreshMap);
     if (nameInput) nameInput.addEventListener('input', refreshSummary);
     if (addressInput) addressInput.addEventListener('input', refreshSummary);
     if (phoneInput) phoneInput.addEventListener('input', refreshSummary);
@@ -127,11 +176,11 @@
       });
     });
     editor.addEventListener('admin:drawer-open', function () {
-      window.setTimeout(function () { map.invalidateSize(); }, 0);
+      window.setTimeout(function () { if (map) map.invalidateSize(); }, 0);
     });
     updateScheduleChoices();
     refreshMap();
-    window.setTimeout(function () { map.invalidateSize(); }, 0);
+    window.setTimeout(function () { if (map) map.invalidateSize(); }, 0);
   }
 
   window.CablelinkAdminSetupOfficeMapPreview = setupOfficeMapPreview;

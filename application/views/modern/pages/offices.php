@@ -31,6 +31,7 @@ $first_office = !empty($office_items) ? $office_items[0] : null;
      data-work-hours="<?php echo html_escape($hours); ?>"
      data-lat="<?php echo $office->latitude !== null ? html_escape((string) $office->latitude) : ''; ?>"
      data-lng="<?php echo $office->longitude !== null ? html_escape((string) $office->longitude) : ''; ?>"
+     data-google-map="<?php echo html_escape(isset($office->google_map) ? trim((string) $office->google_map) : ''); ?>"
      data-map-url="<?php echo html_escape(trim((string) $office->view_map)); ?>"
      data-directions-url="<?php echo html_escape(trim((string) $office->view_directions)); ?>"
      data-street-url="<?php echo html_escape(trim((string) $office->view_street)); ?>"

@@ -29,7 +29,7 @@
 <a href="<?php echo site_url('internet-plans'); ?>">Internet Plans</a>
 <a href="<?php echo site_url('plans'); ?>#group-cable">Cable TV Packages</a>
 <a href="<?php echo site_url('plans'); ?>">Plans &amp; Pricing</a>
-<a href="<?php echo site_url('services'); ?>">Enterprise</a>
+<a href="<?php echo site_url('services'); ?>#enterprise-service-catalog">Enterprise</a>
 </nav>
 <nav aria-label="Company navigation" class="global-footer__column">
 <strong>Company</strong>

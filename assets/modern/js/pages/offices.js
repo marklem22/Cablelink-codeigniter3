@@ -14,6 +14,7 @@
     var activeCard = null;
     var map = null;
     var cardMarkers = new Map();
+    var googleEmbedFrame = null;
 
     if (!officeCards.length) return;
 
@@ -24,6 +25,7 @@
         phone: card.dataset.phone || '',
         workDays: card.dataset.workDays || '',
         workHours: card.dataset.workHours || '',
+        googleMap: card.dataset.googleMap || '',
         mapUrl: card.dataset.mapUrl || '',
         directionsUrl: card.dataset.directionsUrl || '',
         streetUrl: card.dataset.streetUrl || ''
@@ -37,6 +39,45 @@
       } catch (error) {
         return '';
       }
+    }
+
+    function googleEmbedUrl(value) {
+      var source = String(value || '').trim();
+      if (!source) return '';
+      var match = source.match(/<iframe\b[\s\S]*?\bsrc\s*=\s*(["'])([\s\S]*?)\1/i);
+      var candidate = (match ? match[2] : source).replace(/&amp;/g, '&');
+      try {
+        var url = new URL(candidate, window.location.href);
+        var host = url.hostname.toLowerCase();
+        var isGoogleMaps = host === 'google.com' || host === 'www.google.com' || host === 'maps.google.com';
+        return url.protocol === 'https:' && isGoogleMaps && url.pathname.indexOf('/maps/') === 0 ? url.href : '';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    function updateGoogleEmbed(value) {
+      var url = googleEmbedUrl(value);
+      if (!url) {
+        if (googleEmbedFrame) {
+          googleEmbedFrame.remove();
+          googleEmbedFrame = null;
+        }
+        return false;
+      }
+      if (!mapElement) return false;
+      if (!googleEmbedFrame) {
+        googleEmbedFrame = document.createElement('iframe');
+        googleEmbedFrame.className = 'office-map-embed';
+        googleEmbedFrame.title = 'Google Maps office location';
+        googleEmbedFrame.loading = 'lazy';
+        googleEmbedFrame.referrerPolicy = 'no-referrer-when-downgrade';
+        googleEmbedFrame.setAttribute('allowfullscreen', '');
+        mapElement.appendChild(googleEmbedFrame);
+      }
+      if (googleEmbedFrame.src !== url) googleEmbedFrame.src = url;
+      if (mapFallback) mapFallback.hidden = true;
+      return true;
     }
 
     function actionIcon(type) {
@@ -99,6 +140,7 @@
       var marker;
 
       setActiveCard(card);
+      if (updateGoogleEmbed(getOfficeDetails(card).googleMap)) return;
       marker = cardMarkers.get(card);
       if (!map || !marker) return;
 
@@ -145,9 +187,7 @@
         details = getOfficeDetails(card);
         marker = L.marker([lat, lng], { icon: markerIcon }).addTo(map);
         marker.bindPopup('<strong>' + details.name + '</strong><span>' + details.address + '</span>');
-        marker.on('click', function () {
-          setActiveCard(card);
-        });
+        marker.on('click', function () { focusOffice(card, false); });
 
         cardMarkers.set(card, marker);
         bounds.push([lat, lng]);

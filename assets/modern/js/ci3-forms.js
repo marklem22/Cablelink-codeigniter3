@@ -57,7 +57,8 @@
       });
     }).then(function (data) {
       if (data && data.ok === false && data.message) throw new Error(data.message);
-      var firstError = showFieldErrors(form, data);
+      var isSuccessfulResponse = data && (data.refresh_form || data.reload_page || data.ok === true || typeof data.email_sent !== 'undefined');
+      var firstError = isSuccessfulResponse ? null : showFieldErrors(form, data);
       if (firstError) {
         setStatus(status, 'Please correct the highlighted fields.', 'error');
         return;

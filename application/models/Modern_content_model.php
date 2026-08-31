@@ -291,6 +291,12 @@ class Modern_content_model extends CI_Model
         $packages = $this->db->where('service_type', 'cabletv')->order_by('ID', 'ASC')->get('packages')->result();
         $package_map = array();
         foreach ($packages as $package) $package_map[strtolower(trim((string) $package->package_name))] = $package;
+        $editable_package_map = array();
+        if ($this->db->table_exists('plan_packages')) {
+            foreach ($this->db->where('service_type', 'cabletv')->get('plan_packages')->result() as $package) {
+                $editable_package_map[strtolower(trim((string) $package->package_key))] = $package;
+            }
+        }
 
         $flyers = $this->db->order_by('ID', 'DESC')->get('cabletv')->result();
         $flyer_map = array();
@@ -308,6 +314,7 @@ class Modern_content_model extends CI_Model
         $out = array();
         foreach ($defs as $def) {
             $package = isset($package_map[$def['package_key']]) ? $package_map[$def['package_key']] : null;
+            $editable_package = isset($editable_package_map[$def['package_key']]) ? $editable_package_map[$def['package_key']] : null;
             $price = null;
             if ($package && isset($package->monthly_price) && $package->monthly_price !== null && (float)$package->monthly_price > 0) {
                 $price = (float)$package->monthly_price;
@@ -316,6 +323,8 @@ class Modern_content_model extends CI_Model
                 $price = (int) $m[1];
             }
             $lineup = isset($lineups[$def['lineup']]) ? $lineups[$def['lineup']] : null;
+            if ($editable_package && isset($editable_package->monthly_price) && $editable_package->monthly_price !== null && (float) $editable_package->monthly_price > 0) $price = (float) $editable_package->monthly_price;
+            if ($editable_package && (!isset($editable_package->monthly_price) || $editable_package->monthly_price === null || (float) $editable_package->monthly_price <= 0)) $price = null;
             $flyer = isset($flyer_map[$def['product_type']]) ? $flyer_map[$def['product_type']] : null;
             $out[] = (object) array(
                 'name' => $def['name'],
@@ -326,6 +335,8 @@ class Modern_content_model extends CI_Model
                 'package_key' => $package ? (string) $package->package_name : $def['package_key'],
                 'flyer' => $flyer ? (string) $flyer->img_name_bg : '',
                 'flyer_display' => $flyer ? (int) $flyer->display : 0,
+                'features' => $editable_package && trim((string) $editable_package->features) !== '' ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $editable_package->features)), function ($feature) { return $feature !== ''; })) : ($package && trim((string) $package->features) !== '' ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $package->features)), function ($feature) { return $feature !== ''; })) : array()),
+                'badge' => $editable_package ? trim((string) $editable_package->badge) : ($package ? trim((string) $package->badge) : ''),
             );
         }
         return $out;
@@ -350,6 +361,19 @@ class Modern_content_model extends CI_Model
 
     public function get_internet_plans()
     {
+        if ($this->db->table_exists('plan_packages') && $this->db->table_exists('plan_package_tiers')) {
+            $rows = $this->db->select('pp.package_key AS package_name, pp.display_name, pp.service_type, pp.plan_family, pp.technology, pp.tv_package, pp.description, pp.features, pp.display AS package_display, pt.ID AS tier_id, pt.speed_mbps, pt.monthly_price, pt.badge, pt.display, pt.display_order')
+                ->from('plan_package_tiers pt')
+                ->join('plan_packages pp', 'pp.ID=pt.plan_package_id')
+                ->where('pp.display', 1)->where('pt.display', 1)
+                ->where_in('pp.technology', array('iblaze', 'fiberlink'))
+                ->order_by('pp.display_order', 'ASC')->order_by('pt.display_order', 'ASC')->order_by('pt.speed_mbps', 'ASC')->get()->result();
+            foreach ($rows as $row) {
+                $features = preg_split('/\r\n|\r|\n/', (string) $row->features);
+                $row->feature_items = array_values(array_filter(array_map('trim', $features), function ($value) { return $value !== ''; }));
+            }
+            return $rows;
+        }
         if (!$this->db->field_exists('technology', 'packages') || !$this->db->field_exists('monthly_price', 'packages')) {
             return array();
         }
@@ -384,6 +408,7 @@ class Modern_content_model extends CI_Model
 
         $partner_map = array();
         foreach ($partners as $partner) $partner_map[(int)$partner->ID] = $partner;
+        $payment_type_titles = payment_instruction_types();
         $instruction_rows = $this->db
             ->where_in('payment_partner_id', array_keys($partner_map))
             ->order_by('display_order', 'ASC')
@@ -393,10 +418,14 @@ class Modern_content_model extends CI_Model
             $partner_id = (int)$instruction->payment_partner_id;
             if (!isset($partner_map[$partner_id])) continue;
             $type = (string)$instruction->instruction_type;
+            $title = isset($instruction->title) ? trim((string) $instruction->title) : '';
+            $content = payment_instruction_sanitize_html($instruction->content);
+            if (!payment_instruction_has_content($content)) continue;
             $partner_map[$partner_id]->instruction_sections[$type] = array(
                 'type' => $type,
+                'title' => $title !== '' ? $title : (isset($payment_type_titles[$type]) ? $payment_type_titles[$type] : ''),
                 'enabled' => (int)$instruction->enabled,
-                'content' => payment_instruction_sanitize_html($instruction->content),
+                'content' => $content,
             );
         }
         return $partners;
@@ -407,16 +436,12 @@ class Modern_content_model extends CI_Model
         $rows = $this->db->order_by($this->db->field_exists('display_order', 'areas') ? 'display_order' : 'ID', 'ASC')->get('areas')->result();
         if (!$rows) return array();
 
-        $ids = array_map(function ($row) { return (int) $row->ID; }, $rows);
-        $children = $this->db->where_in('area_id', $ids)->order_by('name', 'ASC')->get('newratesareas')->result();
-        $child_map = array();
-        foreach ($children as $child) $child_map[(int) $child->area_id][] = $child;
-
         $has_region = $this->db->field_exists('region_name', 'areas');
         $has_iblaze = $this->db->field_exists('iblaze_available', 'areas');
         $has_fiber = $this->db->field_exists('fiberlink_available', 'areas');
         $has_lat = $this->db->field_exists('latitude', 'areas');
         $has_lng = $this->db->field_exists('longitude', 'areas');
+        $has_radius = $this->db->field_exists('coverage_radius', 'areas');
         $has_display = $this->db->field_exists('display', 'areas');
 
         $out = array();
@@ -427,7 +452,7 @@ class Modern_content_model extends CI_Model
             $row->fiberlink_available = $has_fiber ? (int) $row->fiberlink_available : 0;
             $row->latitude = $has_lat && $row->latitude !== null ? (float) $row->latitude : null;
             $row->longitude = $has_lng && $row->longitude !== null ? (float) $row->longitude : null;
-            $row->subareas = isset($child_map[(int) $row->ID]) ? $child_map[(int) $row->ID] : array();
+            $row->coverage_radius = $has_radius && (int) $row->coverage_radius > 0 ? (int) $row->coverage_radius : 4500;
             $out[] = $row;
         }
         return $out;

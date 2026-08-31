@@ -135,7 +135,7 @@ class Contactus extends CI_Controller{
 					'address'		=>$this->input->post('address', TRUE),
 					'account_no'		=>$this->input->post('account_no', TRUE),
 					'email'			=>$this->input->post('email', TRUE),
-					'subject'		=>$this->input->post('subject', TRUE),
+					'subject'		=>ucfirst(trim((string)$this->input->post('subject', TRUE))),
 					'contact_no'		=>$this->input->post('contact_no', TRUE),
 					'message'		=>$this->input->post('message', TRUE)
 				);
@@ -203,13 +203,33 @@ class Contactus extends CI_Controller{
 			$from_name = 'cablelink.com.ph';
 		}
 
-		$sendData = '<ul style="list-style:none">';
-		foreach ($ContactData as $key => $input) {
-			$sendData .= '<li><strong><span style="min-width:100px">'
-				. html_escape(ucfirst(str_replace('_', ' ', $key)))
-				. '</span></strong> : ' . nl2br(html_escape($input)) . '</li>';
+		$labels = array(
+			'name' => 'Name',
+			'address' => 'Address',
+			'account_no' => 'Account number',
+			'email' => 'Email address',
+			'subject' => 'Subject',
+			'contact_no' => 'Contact number',
+		);
+		$details = '';
+		foreach ($labels as $key => $label) {
+			$value = isset($ContactData[$key]) ? nl2br(html_escape($ContactData[$key])) : '—';
+			if ($key === 'email' && !empty($ContactData[$key])) {
+				$email = html_escape($ContactData[$key]);
+				$value = '<a href="mailto:' . $email . '" style="color:#0878ef;text-decoration:none;font-weight:700;">' . $email . '</a>';
+			}
+			$details .= '<tr><td style="padding:11px 0;border-bottom:1px solid #e5edf6;color:#657791;font:600 12px Arial,sans-serif;vertical-align:top;width:38%;">'
+				. html_escape($label) . '</td><td style="padding:11px 0;border-bottom:1px solid #e5edf6;color:#12284a;font:400 14px Arial,sans-serif;line-height:1.5;">' . $value . '</td></tr>';
 		}
-		$sendData .= '</ul>';
+		$message = nl2br(html_escape(isset($ContactData['message']) ? $ContactData['message'] : ''));
+		$sendData = '<!doctype html><html><body style="margin:0;padding:0;background:#eef4fa;">'
+			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef4fa;"><tr><td align="center" style="padding:32px 16px;">'
+			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background:#ffffff;border:1px solid #dce7f3;border-radius:16px;overflow:hidden;">'
+			. '<tr><td style="padding:28px 32px;background:#0d3570;color:#ffffff;"><div style="font:700 12px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8fcbff;">Cablelink Website</div><h1 style="margin:8px 0 0;font:700 27px Arial,sans-serif;line-height:1.2;color:#ffffff;">New customer message</h1><p style="margin:9px 0 0;font:400 14px Arial,sans-serif;line-height:1.5;color:#d9ebff;">A customer submitted a Contact Us inquiry.</p></td></tr>'
+			. '<tr><td style="padding:28px 32px 8px;"><div style="margin:0 0 18px;padding:13px 15px;border-left:4px solid #ff7b1a;border-radius:4px;background:#fff7ef;color:#6c4a2e;font:600 14px Arial,sans-serif;">' . html_escape(isset($ContactData['subject']) ? $ContactData['subject'] : 'General inquiry') . '</div>'
+			. '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' . $details . '</table></td></tr>'
+			. '<tr><td style="padding:20px 32px 32px;"><div style="margin:0 0 8px;color:#0d3570;font:700 13px Arial,sans-serif;text-transform:uppercase;letter-spacing:.8px;">Message</div><div style="padding:18px;border:1px solid #dce7f3;border-radius:10px;background:#f8fbff;color:#213752;font:400 14px Arial,sans-serif;line-height:1.65;">' . $message . '</div><p style="margin:20px 0 0;color:#6b7f98;font:400 12px Arial,sans-serif;line-height:1.5;">Reply directly to this email to contact the customer.</p></td></tr>'
+			. '</table></td></tr></table></body></html>';
 
 		$this->email->initialize($config);
 		$this->email->clear(TRUE);
